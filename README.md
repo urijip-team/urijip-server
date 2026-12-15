@@ -86,7 +86,15 @@
 | Testcontainers (MySQL, LocalStack) | 실제 DB·S3로 테스트 |
 | ArchUnit 1.5.1 | 패키지 구조·의존 방향 검사 |
 
-<!-- tech -->
+### 배포·인프라
+
+| 기술 | 용도 |
+| --- | --- |
+| Docker (Eclipse Temurin 25), Docker Compose | 서버 이미지, 로컬 MySQL·LocalStack·모니터링 |
+| GitHub Actions | CI(빌드·테스트), 이미지 빌드, EC2 자동 배포 |
+| GitHub Container Registry | 서버 이미지 저장 |
+| AWS EC2, RDS, S3, IAM | 운영 서버, DB, 파일, 권한 |
+
 ## 시작하기
 
 준비물은 JDK 25와 Docker입니다. Docker는 실행 중이어야 합니다.
