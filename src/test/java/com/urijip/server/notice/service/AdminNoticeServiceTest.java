@@ -12,11 +12,13 @@ import com.urijip.server.adminlog.entity.AdminLog;
 import com.urijip.server.adminlog.repository.AdminLogRepository;
 import com.urijip.server.global.exception.BusinessException;
 import com.urijip.server.global.exception.ErrorCode;
+import com.urijip.server.global.response.PageResponse;
 import com.urijip.server.global.push.PushType;
 import com.urijip.server.member.entity.Role;
 import com.urijip.server.member.entity.User;
 import com.urijip.server.member.repository.UserRepository;
 import com.urijip.server.notice.dto.request.AdminNoticeCreateRequest;
+import com.urijip.server.notice.dto.request.AdminNoticeSearchRequest;
 import com.urijip.server.notice.dto.request.AdminNoticeUpdateRequest;
 import com.urijip.server.notice.dto.response.AdminNoticeResponse;
 import com.urijip.server.notice.entity.Notice;
@@ -63,6 +65,36 @@ class AdminNoticeServiceTest {
 				.name("관리자")
 				.build());
 		ReflectionTestUtils.setField(admin, "role", Role.ADMIN);
+	}
+
+	@Test
+	void getNoticesReturnsNewestFirstWithPushAndAuthor() {
+		Notice first = noticeRepository.save(new Notice(admin, "첫 공지", "내용"));
+		Notice second = noticeRepository.save(new Notice(admin, "둘째 공지", "내용"));
+		second.markPushed();
+
+		PageResponse<AdminNoticeResponse> page = adminNoticeService.getNotices(
+				new AdminNoticeSearchRequest(null, null));
+
+		assertThat(page.content()).extracting(AdminNoticeResponse::id, AdminNoticeResponse::isPushed)
+				.containsExactly(tuple(second.getId(), true), tuple(first.getId(), false));
+		assertThat(page.content().getFirst().createdBy())
+				.isEqualTo(new AdminNoticeResponse.CreatedBy(admin.getId(), "관리자"));
+		assertThat(page.size()).isEqualTo(20);
+		assertThat(page.totalElements()).isEqualTo(2);
+	}
+
+	@Test
+	void getNoticesPagesWithRequestedSize() {
+		for (int i = 1; i <= 3; i++) {
+			noticeRepository.save(new Notice(admin, "공지 " + i, "내용"));
+		}
+
+		PageResponse<AdminNoticeResponse> page = adminNoticeService.getNotices(new AdminNoticeSearchRequest(1, 2));
+
+		assertThat(page.content()).extracting(AdminNoticeResponse::title).containsExactly("공지 1");
+		assertThat(page.page()).isEqualTo(1);
+		assertThat(page.totalPages()).isEqualTo(2);
 	}
 
 	@Test

@@ -9,14 +9,18 @@ import com.urijip.server.global.exception.BusinessException;
 import com.urijip.server.global.exception.ErrorCode;
 import com.urijip.server.global.push.PushMessage;
 import com.urijip.server.global.push.PushType;
+import com.urijip.server.global.response.PageResponse;
 import com.urijip.server.member.service.UserService;
 import com.urijip.server.notice.dto.request.AdminNoticeCreateRequest;
+import com.urijip.server.notice.dto.request.AdminNoticeSearchRequest;
 import com.urijip.server.notice.dto.request.AdminNoticeUpdateRequest;
 import com.urijip.server.notice.dto.response.AdminNoticeResponse;
 import com.urijip.server.notice.entity.Notice;
 import com.urijip.server.notice.repository.NoticeRepository;
 import com.urijip.server.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +32,14 @@ public class AdminNoticeService {
 	private final UserService userService;
 	private final AdminLogService adminLogService;
 	private final NotificationService notificationService;
+
+	// 앱의 목록(GET /api/notices)과 같은 최신순이고, 푸시 여부와 작성자를 함께 보여 준다.
+	@Transactional(readOnly = true)
+	public PageResponse<AdminNoticeResponse> getNotices(AdminNoticeSearchRequest request) {
+		PageRequest pageable = PageRequest.of(request.pageOrDefault(), request.sizeOrDefault(),
+				Sort.by(Sort.Direction.DESC, "id"));
+		return PageResponse.from(noticeRepository.findAllWithCreatedBy(pageable).map(AdminNoticeResponse::from));
+	}
 
 	// push가 true면 활동 중인 모든 회원에게 공지 제목으로 푸시한다.
 	@Transactional
