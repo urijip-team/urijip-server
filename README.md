@@ -44,6 +44,14 @@
 | BCrypt | 비밀번호 저장 |
 | AES | 계좌번호 암호화 |
 
+### 데이터베이스
+
+| 기술 | 버전 | 용도 |
+| --- | --- | --- |
+| MySQL | 8.4 | DB (로컬은 Docker Compose, 운영은 AWS RDS) |
+| Spring Data JPA (Hibernate) | | DB 접근 (`ddl-auto: validate`) |
+| Flyway | | 스키마 마이그레이션 |
+
 <!-- tech -->
 ## 시작하기
 
