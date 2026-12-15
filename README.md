@@ -52,6 +52,14 @@
 | Spring Data JPA (Hibernate) | | DB 접근 (`ddl-auto: validate`) |
 | Flyway | | 스키마 마이그레이션 |
 
+### 파일 저장
+
+| 기술 | 버전 | 용도 |
+| --- | --- | --- |
+| AWS S3 (AWS SDK for Java) | 2.39.6 | 사진 저장 (비공개 버킷 + 서명 URL) |
+| Thumbnailator | 0.4.21 | 사진 썸네일 생성 |
+| LocalStack | 4.14.0 | 로컬·테스트에서 S3 대신 사용 |
+
 <!-- tech -->
 ## 시작하기
 
