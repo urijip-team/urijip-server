@@ -11,11 +11,89 @@
 
 ## 기술 스택
 
-- Java 25, Spring Boot 4.1, Gradle
-- Spring Web MVC, Spring Data JPA, Spring Security, Validation, Actuator
-- springdoc-openapi (Swagger UI)
-- MySQL 8.4
-- 테스트: JUnit 5, AssertJ, Testcontainers, ArchUnit
+### 언어·빌드
+
+| 기술 | 버전 | 용도 |
+| --- | --- | --- |
+| Java | 25 | 언어 |
+| Spring Boot | 4.1.1 | 프레임워크 |
+| Gradle (Groovy DSL, wrapper) | | 빌드 |
+
+### 웹
+
+| 기술 | 용도 |
+| --- | --- |
+| Spring Web MVC | REST API |
+| Spring Validation | 요청 값 검증 |
+| Jackson 3 | JSON 변환 |
+| springdoc-openapi 3.1.1 | Swagger UI |
+| Lombok | 보일러플레이트 제거 |
+
+### 실시간
+
+| 기술 | 용도 |
+| --- | --- |
+| Spring WebSocket (STOMP) | 채팅·위치·SOS·읽음 실시간 전달 |
+
+### 인증·보안
+
+| 기술 | 용도 |
+| --- | --- |
+| Spring Security | 경로별 인증·권한, CORS |
+| jjwt 0.13.0 | JWT 발급·검증 (Access 30분, Refresh 14일) |
+| BCrypt | 비밀번호 저장 |
+| AES | 계좌번호 암호화 |
+
+### 데이터베이스
+
+| 기술 | 버전 | 용도 |
+| --- | --- | --- |
+| MySQL | 8.4 | DB (로컬은 Docker Compose, 운영은 AWS RDS) |
+| Spring Data JPA (Hibernate) | | DB 접근 (`ddl-auto: validate`) |
+| Flyway | | 스키마 마이그레이션 |
+
+### 파일 저장
+
+| 기술 | 버전 | 용도 |
+| --- | --- | --- |
+| AWS S3 (AWS SDK for Java) | 2.39.6 | 사진 저장 (비공개 버킷 + 서명 URL) |
+| Thumbnailator | 0.4.21 | 사진 썸네일 생성 |
+| LocalStack | 4.14.0 | 로컬·테스트에서 S3 대신 사용 |
+
+### 푸시 알림
+
+| 기술 | 버전 | 용도 |
+| --- | --- | --- |
+| Firebase Admin SDK (FCM) | 9.11.0 | 앱 푸시 알림 |
+
+### 모니터링·로그
+
+| 기술 | 버전 | 용도 |
+| --- | --- | --- |
+| Spring Boot Actuator | | 상태 확인 (`/readyz`, `/livez`) |
+| Micrometer + Prometheus | 3.5.0 | 지표 수집 |
+| Micrometer Tracing (Brave) | | 요청마다 `traceId`·`spanId` |
+| Grafana Loki | 3.5.3 | 로그 저장 |
+| Grafana Alloy | 1.10.0 | 로그 수집 |
+| Grafana | 12.1.0 | 대시보드 |
+
+### 테스트
+
+| 기술 | 용도 |
+| --- | --- |
+| JUnit 5, AssertJ, Mockito | 단위·통합 테스트 |
+| MockMvcTester | 컨트롤러 테스트 |
+| Testcontainers (MySQL, LocalStack) | 실제 DB·S3로 테스트 |
+| ArchUnit 1.5.1 | 패키지 구조·의존 방향 검사 |
+
+### 배포·인프라
+
+| 기술 | 용도 |
+| --- | --- |
+| Docker (Eclipse Temurin 25), Docker Compose | 서버 이미지, 로컬 MySQL·LocalStack·모니터링 |
+| GitHub Actions | CI(빌드·테스트), 이미지 빌드, EC2 자동 배포 |
+| GitHub Container Registry | 서버 이미지 저장 |
+| AWS EC2, RDS, S3, IAM | 운영 서버, DB, 파일, 권한 |
 
 ## 시작하기
 
