@@ -11,12 +11,15 @@
 
 ## 기술 스택
 
-- Java 25, Spring Boot 4.1, Gradle
-- Spring Web MVC, Spring Data JPA, Spring Security, Validation, Actuator
-- springdoc-openapi (Swagger UI)
-- MySQL 8.4
-- 테스트: JUnit 5, AssertJ, Testcontainers, ArchUnit
+### 언어·빌드
 
+| 기술 | 버전 | 용도 |
+| --- | --- | --- |
+| Java | 25 | 언어 |
+| Spring Boot | 4.1.1 | 프레임워크 |
+| Gradle (Groovy DSL, wrapper) | | 빌드 |
+
+<!-- tech -->
 ## 시작하기
 
 준비물은 JDK 25와 Docker입니다. Docker는 실행 중이어야 합니다.
