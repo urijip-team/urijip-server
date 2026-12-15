@@ -29,6 +29,12 @@
 | springdoc-openapi 3.1.1 | Swagger UI |
 | Lombok | 보일러플레이트 제거 |
 
+### 실시간
+
+| 기술 | 용도 |
+| --- | --- |
+| Spring WebSocket (STOMP) | 채팅·위치·SOS·읽음 실시간 전달 |
+
 <!-- tech -->
 ## 시작하기
 
