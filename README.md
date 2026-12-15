@@ -35,6 +35,15 @@
 | --- | --- |
 | Spring WebSocket (STOMP) | 채팅·위치·SOS·읽음 실시간 전달 |
 
+### 인증·보안
+
+| 기술 | 용도 |
+| --- | --- |
+| Spring Security | 경로별 인증·권한, CORS |
+| jjwt 0.13.0 | JWT 발급·검증 (Access 30분, Refresh 14일) |
+| BCrypt | 비밀번호 저장 |
+| AES | 계좌번호 암호화 |
+
 <!-- tech -->
 ## 시작하기
 
