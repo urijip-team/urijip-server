@@ -8,12 +8,15 @@ import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 
 import com.urijip.server.global.config.SecurityConfig;
 import com.urijip.server.global.exception.BusinessException;
 import com.urijip.server.global.exception.ErrorCode;
+import com.urijip.server.global.response.PageResponse;
 import com.urijip.server.global.security.JwtProvider;
 import com.urijip.server.notice.dto.request.AdminNoticeCreateRequest;
+import com.urijip.server.notice.dto.request.AdminNoticeSearchRequest;
 import com.urijip.server.notice.dto.request.AdminNoticeUpdateRequest;
 import com.urijip.server.notice.dto.response.AdminNoticeResponse;
 import com.urijip.server.notice.service.AdminNoticeService;
@@ -44,6 +47,52 @@ class AdminNoticeControllerTest {
 
 	@MockitoBean
 	private AdminNoticeService adminNoticeService;
+
+	@Test
+	void getNoticesReturnsPage() {
+		given(adminNoticeService.getNotices(new AdminNoticeSearchRequest(1, 10)))
+				.willReturn(new PageResponse<>(List.of(NOTICE), 1, 10, 11, 2));
+
+		MvcTestResult result = mvc.get().uri("/admin/notices?page=1&size=10")
+				.header("Authorization", admin())
+				.exchange();
+
+		assertThat(result).hasStatusOk();
+		assertThat(result).bodyJson().extractingPath("$.data.content[0].id").isEqualTo(3);
+		assertThat(result).bodyJson().extractingPath("$.data.content[0].isPushed").isEqualTo(false);
+		assertThat(result).bodyJson().extractingPath("$.data.content[0].createdBy.name").isEqualTo("관리자");
+		assertThat(result).bodyJson().extractingPath("$.data.content[0].createdAt")
+				.isEqualTo("2026-11-08T10:00:00+09:00");
+		assertThat(result).bodyJson().extractingPath("$.data.totalElements").isEqualTo(11);
+	}
+
+	@Test
+	void getNoticesUsesDefaults() {
+		given(adminNoticeService.getNotices(new AdminNoticeSearchRequest(null, null)))
+				.willReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
+
+		MvcTestResult result = mvc.get().uri("/admin/notices").header("Authorization", admin()).exchange();
+
+		assertThat(result).hasStatusOk();
+		assertThat(result).bodyJson().extractingPath("$.data.content").asArray().isEmpty();
+	}
+
+	@Test
+	void getNoticesByUserIsForbidden() {
+		MvcTestResult result = mvc.get().uri("/admin/notices")
+				.header("Authorization", "Bearer " + jwtProvider.createAccessToken(1L, "USER"))
+				.exchange();
+
+		assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
+		then(adminNoticeService).should(never()).getNotices(any());
+	}
+
+	@Test
+	void getNoticesWithoutTokenIsUnauthorized() {
+		MvcTestResult result = mvc.get().uri("/admin/notices").exchange();
+
+		assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
+	}
 
 	@Test
 	void createReturnsCreated() {
