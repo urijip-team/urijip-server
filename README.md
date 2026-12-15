@@ -77,6 +77,15 @@
 | Grafana Alloy | 1.10.0 | 로그 수집 |
 | Grafana | 12.1.0 | 대시보드 |
 
+### 테스트
+
+| 기술 | 용도 |
+| --- | --- |
+| JUnit 5, AssertJ, Mockito | 단위·통합 테스트 |
+| MockMvcTester | 컨트롤러 테스트 |
+| Testcontainers (MySQL, LocalStack) | 실제 DB·S3로 테스트 |
+| ArchUnit 1.5.1 | 패키지 구조·의존 방향 검사 |
+
 <!-- tech -->
 ## 시작하기
 
