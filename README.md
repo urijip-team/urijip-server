@@ -19,6 +19,16 @@
 | Spring Boot | 4.1.1 | 프레임워크 |
 | Gradle (Groovy DSL, wrapper) | | 빌드 |
 
+### 웹
+
+| 기술 | 용도 |
+| --- | --- |
+| Spring Web MVC | REST API |
+| Spring Validation | 요청 값 검증 |
+| Jackson 3 | JSON 변환 |
+| springdoc-openapi 3.1.1 | Swagger UI |
+| Lombok | 보일러플레이트 제거 |
+
 <!-- tech -->
 ## 시작하기
 
