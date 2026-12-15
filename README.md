@@ -66,6 +66,17 @@
 | --- | --- | --- |
 | Firebase Admin SDK (FCM) | 9.11.0 | 앱 푸시 알림 |
 
+### 모니터링·로그
+
+| 기술 | 버전 | 용도 |
+| --- | --- | --- |
+| Spring Boot Actuator | | 상태 확인 (`/readyz`, `/livez`) |
+| Micrometer + Prometheus | 3.5.0 | 지표 수집 |
+| Micrometer Tracing (Brave) | | 요청마다 `traceId`·`spanId` |
+| Grafana Loki | 3.5.3 | 로그 저장 |
+| Grafana Alloy | 1.10.0 | 로그 수집 |
+| Grafana | 12.1.0 | 대시보드 |
+
 <!-- tech -->
 ## 시작하기
 
