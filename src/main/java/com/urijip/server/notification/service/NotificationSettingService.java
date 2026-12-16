@@ -6,8 +6,9 @@ import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+import com.urijip.server.global.exception.BusinessException;
+import com.urijip.server.global.exception.ErrorCode;
 import com.urijip.server.global.push.PushType;
-import com.urijip.server.member.service.UserService;
 import com.urijip.server.notification.dto.request.NotificationSettingUpdateRequest;
 import com.urijip.server.notification.dto.response.NotificationSettingResponse;
 import com.urijip.server.notification.entity.NotificationSetting;
@@ -21,7 +22,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationSettingService {
 
 	private final NotificationSettingRepository notificationSettingRepository;
-	private final UserService userService;
 
 	@Transactional(readOnly = true)
 	public NotificationSettingResponse getSettings(Long userId) {
@@ -30,11 +30,15 @@ public class NotificationSettingService {
 				.orElse(NotificationSettingResponse.ALL_ON);
 	}
 
-	// 처음 바꾸면 모두 켜진 설정을 만든 뒤 바꾼다.
+	// 처음 바꾸면 모두 켜진 설정을 만든 뒤 바꾼다. 스위치를 빠르게 눌러 요청이 동시에 와도 행을 두 번 만들다 실패하거나
+	// 한쪽 변경이 사라지지 않도록, 잠금 없는 조회로 행이 없을 때만 만들고 잠가서 읽는다(LocationService.getOrCreate와 같다).
 	@Transactional
 	public NotificationSettingResponse update(Long userId, NotificationSettingUpdateRequest request) {
-		NotificationSetting setting = notificationSettingRepository.findById(userId)
-				.orElseGet(() -> notificationSettingRepository.save(new NotificationSetting(userService.getUser(userId))));
+		if (!notificationSettingRepository.existsById(userId)) {
+			notificationSettingRepository.insertIfAbsent(userId);
+		}
+		NotificationSetting setting = notificationSettingRepository.findForUpdateById(userId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
 		setting.update(request.chat(), request.schedule(), request.allowance(), request.notice(), request.place());
 		return NotificationSettingResponse.from(setting);
 	}
