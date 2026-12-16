@@ -1,10 +1,10 @@
 package com.urijip.server.member.service;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
 import com.urijip.server.member.dto.request.DeviceTokenRequest;
-import com.urijip.server.member.entity.DeviceToken;
 import com.urijip.server.member.entity.Role;
 import com.urijip.server.member.entity.User;
 import com.urijip.server.member.entity.UserStatus;
@@ -20,14 +20,13 @@ public class DeviceTokenService {
 	private final DeviceTokenRepository deviceTokenRepository;
 	private final UserService userService;
 
+	// 같은 토큰이 다른 회원에게 있으면 이 회원 것으로 옮긴다(한 기기에서 계정을 바꾼 경우).
+	// 앱이 같은 토큰을 동시에 등록해도 실패하지 않도록 조회 없이 upsert 한 번으로 처리한다.
 	@Transactional
 	public void register(Long userId, DeviceTokenRequest request) {
 		User user = userService.getUser(userId);
 
-		deviceTokenRepository.findByFcmToken(request.fcmToken()).ifPresentOrElse(
-				saved -> saved.refresh(user, request.platform()),
-				() -> deviceTokenRepository
-						.save(new DeviceToken(user, request.fcmToken(), request.platform())));
+		deviceTokenRepository.upsert(user.getId(), request.fcmToken(), request.platform().name(), LocalDateTime.now());
 	}
 
 	// 푸시를 받을 회원들의 기기 토큰. 한 회원이 기기를 여러 대 쓰면 토큰도 여러 개다.
