@@ -48,10 +48,4 @@ public class DeviceToken {
 		this.updatedAt = LocalDateTime.now();
 	}
 
-	public void refresh(User user, Platform platform) {
-		this.user = user;
-		this.platform = platform;
-		this.updatedAt = LocalDateTime.now();
-	}
-
 }

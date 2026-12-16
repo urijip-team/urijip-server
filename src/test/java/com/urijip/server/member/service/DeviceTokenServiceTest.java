@@ -16,6 +16,7 @@ import com.urijip.server.member.entity.User;
 import com.urijip.server.member.entity.UserStatus;
 import com.urijip.server.member.repository.DeviceTokenRepository;
 import com.urijip.server.member.repository.UserRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,6 +38,9 @@ class DeviceTokenServiceTest {
 
 	@Autowired
 	private UserRepository userRepository;
+
+	@Autowired
+	private EntityManager entityManager;
 
 	private User mom;
 
@@ -82,10 +86,13 @@ class DeviceTokenServiceTest {
 		LocalDateTime old = LocalDateTime.now().minusDays(30);
 		DeviceToken saved = deviceTokenRepository.findByFcmToken("fcm-1").orElseThrow();
 		ReflectionTestUtils.setField(saved, "updatedAt", old);
+		// 등록은 엔티티를 거치지 않고 DB를 바로 고치므로, 읽어 둔 엔티티를 비우고 DB에서 다시 읽는다.
+		entityManager.flush();
+		entityManager.clear();
 
 		deviceTokenService.register(mom.getId(), new DeviceTokenRequest("fcm-1", Platform.ANDROID));
 
-		assertThat(saved.getUpdatedAt()).isAfter(old);
+		assertThat(deviceTokenRepository.findByFcmToken("fcm-1").orElseThrow().getUpdatedAt()).isAfter(old);
 	}
 
 	@Test
