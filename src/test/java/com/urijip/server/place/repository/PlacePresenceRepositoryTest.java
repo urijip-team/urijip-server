@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 import com.urijip.server.TestcontainersConfiguration;
 import com.urijip.server.family.entity.Family;
@@ -73,6 +74,18 @@ class PlacePresenceRepositoryTest {
 
 		assertThatThrownBy(() -> placePresenceRepository.saveAndFlush(new PlacePresence(home, kid)))
 				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	void insertIfAbsentInsertsOnlyOnce() {
+		LocalDateTime arrivedAt = LocalDateTime.of(2026, 12, 17, 8, 30);
+
+		assertThat(placePresenceRepository.insertIfAbsent(home.getId(), kid.getId(), arrivedAt)).isEqualTo(1);
+		assertThat(placePresenceRepository.insertIfAbsent(home.getId(), kid.getId(), arrivedAt.plusHours(1)))
+				.isZero();
+
+		assertThat(placePresenceRepository.findAll()).singleElement()
+				.satisfies(presence -> assertThat(presence.getCreatedAt()).isEqualTo(arrivedAt));
 	}
 
 	@Test
