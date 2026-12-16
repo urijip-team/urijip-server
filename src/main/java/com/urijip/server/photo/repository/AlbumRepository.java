@@ -22,4 +22,9 @@ public interface AlbumRepository extends JpaRepository<Album, Long> {
 	@Query("update Album a set a.coverPhoto = null where a.family.id = :familyId")
 	int clearCoverPhotoByFamilyId(@Param("familyId") Long familyId);
 
+	// 가족의 앨범을 쿼리 한 번으로 지운다. 앨범의 사진을 모두 지운 뒤에 부른다.
+	@Modifying
+	@Query("delete from Album a where a.family.id = :familyId")
+	int deleteByFamilyId(@Param("familyId") Long familyId);
+
 }
