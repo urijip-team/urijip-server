@@ -119,6 +119,18 @@ class PhotoRepositoryTest {
 	}
 
 	@Test
+	void deleteByFamilyIdDeletesOnlyThatFamilyPhotos() {
+		Album summer = album(kims, "여름");
+		Album winter = album(kims, "겨울");
+		photoRepository.saveAllAndFlush(List.of(photo(summer, "a"), photo(winter, "b")));
+		Photo other = photoRepository.saveAndFlush(photo(album(parks, "다른 가족"), "c"));
+
+		assertThat(photoRepository.deleteByFamilyId(kims.getId())).isEqualTo(2);
+		entityManager.clear();
+		assertThat(photoRepository.findAll()).extracting(Photo::getId).containsExactly(other.getId());
+	}
+
+	@Test
 	void findIdsByUploaderIdReturnsOnlyPhotosOfThatUploader() {
 		User dad = userRepository.saveAndFlush(User.builder()
 				.email("dad@example.com")
