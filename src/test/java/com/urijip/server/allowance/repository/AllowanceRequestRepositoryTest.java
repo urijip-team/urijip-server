@@ -76,6 +76,15 @@ class AllowanceRequestRepositoryTest {
 	}
 
 	@Test
+	void findForUpdateByIdFindsRequestOrNothing() {
+		AllowanceRequest saved = allowanceRequestRepository.saveAndFlush(new AllowanceRequest(kims, kid, mom, 5000, null));
+
+		assertThat(allowanceRequestRepository.findForUpdateById(saved.getId())).get()
+				.extracting(AllowanceRequest::getId).isEqualTo(saved.getId());
+		assertThat(allowanceRequestRepository.findForUpdateById(999_999L)).isEmpty();
+	}
+
+	@Test
 	void findSentReturnsOnlyMyRequestsInRangeNewestFirst() {
 		User dad = saveUser("dad@example.com", "김아빠");
 		AllowanceRequest early = saveAt(kid, mom, LocalDateTime.of(2026, 10, 1, 0, 0));
