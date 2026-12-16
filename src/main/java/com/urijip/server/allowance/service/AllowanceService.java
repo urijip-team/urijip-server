@@ -77,12 +77,14 @@ public class AllowanceService {
 	}
 
 	// 받는 사람만 한 번 처리할 수 있다. 정지된 가족의 요청은 처리할 수 없다. 처리 결과를 요청자에게 푸시한다.
+	// 버튼을 두 번 누르는 식으로 같은 요청이 동시에 와도 한 번만 처리되도록 행을 잠그고 읽는다.
 	@Transactional
 	public AllowanceResponse changeStatus(Long requestId, Long userId, AllowanceStatusRequest request) {
 		if (request.status() == AllowanceStatus.REQUESTED) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
-		AllowanceRequest allowance = getAllowance(requestId);
+		AllowanceRequest allowance = allowanceRequestRepository.findForUpdateById(requestId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.ALLOWANCE_NOT_FOUND));
 		if (!allowance.isReceiver(userId)) {
 			throw new BusinessException(ErrorCode.NOT_ALLOWANCE_RECEIVER);
 		}
