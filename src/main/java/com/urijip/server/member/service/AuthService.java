@@ -25,6 +25,7 @@ import com.urijip.server.member.repository.PaymentInfoRepository;
 import com.urijip.server.member.repository.RefreshTokenRepository;
 import com.urijip.server.member.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,7 +58,12 @@ public class AuthService {
 				.name(request.name())
 				.build();
 
-		return SignupResponse.from(userRepository.save(user));
+		// 같은 이메일로 동시에 가입하면 둘 다 위 검사를 통과하므로, email 유니크 제약에 걸린 쪽도 같은 에러로 응답한다.
+		try {
+			return SignupResponse.from(userRepository.saveAndFlush(user));
+		} catch (DataIntegrityViolationException e) {
+			throw new BusinessException(ErrorCode.EMAIL_DUPLICATED);
+		}
 	}
 
 	@Transactional
