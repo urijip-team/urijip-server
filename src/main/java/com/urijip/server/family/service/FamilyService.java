@@ -105,6 +105,7 @@ public class FamilyService implements FamilyMembershipChecker {
 		}
 		validateOwner(familyId, userId);
 		familyMemberRepository.delete(getMember(familyId, targetUserId));
+		eventPublisher.publishEvent(new FamilyMemberLeftEvent(familyId, targetUserId));
 	}
 
 	@Transactional
@@ -243,6 +244,7 @@ public class FamilyService implements FamilyMembershipChecker {
 		}
 
 		familyMemberRepository.delete(member);
+		eventPublisher.publishEvent(new FamilyMemberLeftEvent(familyId, userId));
 		if (owner) {
 			eventPublisher.publishEvent(new FamilyDeletedEvent(familyId));
 			familyRepository.delete(member.getFamily());

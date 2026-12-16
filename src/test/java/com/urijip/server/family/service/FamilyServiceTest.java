@@ -32,12 +32,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @Transactional
+@RecordApplicationEvents
 class FamilyServiceTest {
 
 	@Autowired
@@ -54,6 +57,9 @@ class FamilyServiceTest {
 
 	@MockitoSpyBean
 	private InviteCodeGenerator inviteCodeGenerator;
+
+	@Autowired
+	private ApplicationEvents events;
 
 	private User mom;
 
@@ -585,6 +591,8 @@ class FamilyServiceTest {
 				.extracting(FamilyMemberResponse::name)
 				.containsExactly("김엄마");
 		assertThat(familyService.hasFamily(dad.getId())).isFalse();
+		assertThat(events.stream(FamilyMemberLeftEvent.class))
+				.containsExactly(new FamilyMemberLeftEvent(created.id(), dad.getId()));
 	}
 
 	@Test
@@ -657,6 +665,8 @@ class FamilyServiceTest {
 				.containsExactly("김엄마");
 		assertThat(familyService.hasFamily(dad.getId())).isFalse();
 		assertThat(familyRepository.count()).isEqualTo(1);
+		assertThat(events.stream(FamilyMemberLeftEvent.class))
+				.containsExactly(new FamilyMemberLeftEvent(created.id(), dad.getId()));
 	}
 
 	@Test
@@ -788,12 +798,26 @@ class FamilyServiceTest {
 
 	@Test
 	void leaveFamilyOfLastOwnerDeletesFamily() {
-		familyService.create(mom.getId(), new FamilyCreateRequest("김씨네"));
+		FamilyResponse created = familyService.create(mom.getId(), new FamilyCreateRequest("김씨네"));
 
 		familyService.leaveFamily(mom.getId());
 
 		assertThat(familyRepository.count()).isZero();
 		assertThat(familyMemberRepository.count()).isZero();
+		assertThat(events.stream(FamilyMemberLeftEvent.class))
+				.containsExactly(new FamilyMemberLeftEvent(created.id(), mom.getId()));
+	}
+
+	@Test
+	void failedRemovalPublishesNoLeftEvent() {
+		FamilyResponse created = familyService.create(mom.getId(), new FamilyCreateRequest("김씨네"));
+		User dad = saveUser("dad@example.com", "김아빠");
+		familyService.join(dad.getId(), new FamilyJoinRequest(created.inviteCode()));
+
+		assertThatThrownBy(() -> familyService.removeMember(created.id(), dad.getId(), mom.getId()))
+				.isInstanceOf(BusinessException.class);
+
+		assertThat(events.stream(FamilyMemberLeftEvent.class)).isEmpty();
 	}
 
 	@Test

@@ -232,6 +232,28 @@ class LocationSocketControllerTest {
 		assertOnlyMomReceivesNextLocation(momInbox, dadInbox);
 	}
 
+	@Test
+	void memberRemovedByOwnerStopsReceivingFamilyMessages() throws Exception {
+		MessageCollector momInbox = subscribeLocation(mom);
+		MessageCollector dadInbox = subscribeLocation(dad);
+		awaitBothSubscribed(momInbox, dadInbox);
+
+		familyService.removeMember(familyId, mom.getId(), dad.getId());
+
+		assertOnlyMomReceivesNextLocation(momInbox, dadInbox);
+	}
+
+	@Test
+	void memberWhoLeftStopsReceivingFamilyMessages() throws Exception {
+		MessageCollector momInbox = subscribeLocation(mom);
+		MessageCollector dadInbox = subscribeLocation(dad);
+		awaitBothSubscribed(momInbox, dadInbox);
+
+		familyService.leaveFamily(dad.getId());
+
+		assertOnlyMomReceivesNextLocation(momInbox, dadInbox);
+	}
+
 	// 두 구독이 모두 서버에 등록될 때까지 기다리고, 그동안 받은 메시지는 버린다.
 	private void awaitBothSubscribed(MessageCollector momInbox, MessageCollector dadInbox) throws InterruptedException {
 		dadInbox.awaitWhileRepeating(this::sendMomLocation);
