@@ -36,7 +36,10 @@ class FlywayBaselineTest {
 	void existingSchemaIsBaselinedAtVersionOne() {
 		new JdbcTemplate(dataSource).execute("CREATE TABLE users (id bigint PRIMARY KEY)");
 
-		flyway().migrate();
+		// 가짜 스키마에는 users만 있어 V2부터는 적용할 수 없으므로 V1까지만 본다.
+		Flyway untilV1 = Flyway.configure().dataSource(dataSource).baselineOnMigrate(true).baselineVersion("1")
+				.target("1").load();
+		untilV1.migrate();
 
 		assertThat(flyway().info().applied()).extracting(MigrationInfo::getVersion)
 				.extracting(Object::toString)

@@ -24,8 +24,10 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 @Entity
-@Table(name = "family_members",
-		uniqueConstraints = @UniqueConstraint(columnNames = {"family_id", "user_id"}))
+// 회원은 가족 하나에만 속하므로 user_id만으로도 유일하다(V2).
+@Table(name = "family_members", uniqueConstraints = {
+		@UniqueConstraint(columnNames = {"family_id", "user_id"}),
+		@UniqueConstraint(name = "uk_family_members_user_id", columnNames = "user_id")})
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EntityListeners(AuditingEntityListener.class)
