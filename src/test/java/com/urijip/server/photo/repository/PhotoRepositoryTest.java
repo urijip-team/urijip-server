@@ -89,6 +89,17 @@ class PhotoRepositoryTest {
 	}
 
 	@Test
+	void findFileKeysByFamilyIdReturnsKeysOfThatFamilyOnly() {
+		Album summer = album(kims, "여름");
+		photoRepository.saveAllAndFlush(List.of(photo(summer, "a"), photo(summer, "b")));
+		photoRepository.saveAndFlush(photo(album(parks, "다른 가족"), "c"));
+
+		assertThat(photoRepository.findFileKeysByFamilyId(kims.getId()))
+				.extracting(PhotoFileKeys::getImageKey, PhotoFileKeys::getThumbnailKey)
+				.containsExactlyInAnyOrder(tuple("a.jpg", "a_thumb.jpg"), tuple("b.jpg", "b_thumb.jpg"));
+	}
+
+	@Test
 	void findIdsByUploaderIdReturnsOnlyPhotosOfThatUploader() {
 		User dad = userRepository.saveAndFlush(User.builder()
 				.email("dad@example.com")
