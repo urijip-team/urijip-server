@@ -13,6 +13,7 @@ import com.urijip.server.member.entity.User;
 import com.urijip.server.member.repository.UserRepository;
 import com.urijip.server.photo.entity.Album;
 import com.urijip.server.photo.entity.Photo;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,9 @@ class PhotoRepositoryTest {
 
 	@Autowired
 	private UserRepository userRepository;
+
+	@Autowired
+	private EntityManager entityManager;
 
 	private User mom;
 
@@ -97,6 +101,21 @@ class PhotoRepositoryTest {
 		assertThat(photoRepository.findFileKeysByFamilyId(kims.getId()))
 				.extracting(PhotoFileKeys::getImageKey, PhotoFileKeys::getThumbnailKey)
 				.containsExactlyInAnyOrder(tuple("a.jpg", "a_thumb.jpg"), tuple("b.jpg", "b_thumb.jpg"));
+	}
+
+	@Test
+	void clearCoverPhotoByFamilyIdClearsOnlyThatFamilyAlbums() {
+		Album summer = album(kims, "여름");
+		summer.changeCoverPhoto(photoRepository.saveAndFlush(photo(summer, "a")));
+		Album other = album(parks, "다른 가족");
+		other.changeCoverPhoto(photoRepository.saveAndFlush(photo(other, "b")));
+		entityManager.flush();
+
+		albumRepository.clearCoverPhotoByFamilyId(kims.getId());
+		entityManager.clear();
+
+		assertThat(albumRepository.findById(summer.getId()).orElseThrow().getCoverPhoto()).isNull();
+		assertThat(albumRepository.findById(other.getId()).orElseThrow().getCoverPhoto()).isNotNull();
 	}
 
 	@Test
