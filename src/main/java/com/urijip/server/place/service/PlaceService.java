@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.util.List;
 
 import com.urijip.server.family.service.FamilyDeletedEvent;
+import com.urijip.server.family.service.FamilyMemberLeftEvent;
 import com.urijip.server.family.service.FamilyService;
 import com.urijip.server.global.exception.BusinessException;
 import com.urijip.server.global.exception.ErrorCode;
@@ -72,6 +73,12 @@ public class PlaceService {
 	public void onFamilyDeleted(FamilyDeletedEvent event) {
 		placePresenceRepository.deleteByFamilyId(event.familyId());
 		placeRepository.deleteByFamilyId(event.familyId());
+	}
+
+	// 가족을 나간 회원의 도착 기록을 지운다. 남겨 두면 다시 들어왔을 때 집에 있는 것으로 보여 도착 알림이 빠진다.
+	@EventListener
+	public void onMemberLeft(FamilyMemberLeftEvent event) {
+		placePresenceRepository.deleteByFamilyIdAndUserId(event.familyId(), event.userId());
 	}
 
 	// 장소가 없으면 PLACE_NOT_FOUND, 그 가족의 멤버가 아니면 FAMILY_NOT_MEMBER.

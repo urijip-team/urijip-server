@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 import com.urijip.server.TestcontainersConfiguration;
 import com.urijip.server.family.entity.Family;
@@ -73,6 +74,31 @@ class PlacePresenceRepositoryTest {
 
 		assertThatThrownBy(() -> placePresenceRepository.saveAndFlush(new PlacePresence(home, kid)))
 				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	void insertIfAbsentInsertsOnlyOnce() {
+		LocalDateTime arrivedAt = LocalDateTime.of(2026, 12, 17, 8, 30);
+
+		assertThat(placePresenceRepository.insertIfAbsent(home.getId(), kid.getId(), arrivedAt)).isEqualTo(1);
+		assertThat(placePresenceRepository.insertIfAbsent(home.getId(), kid.getId(), arrivedAt.plusHours(1)))
+				.isZero();
+
+		assertThat(placePresenceRepository.findAll()).singleElement()
+				.satisfies(presence -> assertThat(presence.getCreatedAt()).isEqualTo(arrivedAt));
+	}
+
+	@Test
+	void deleteByFamilyIdAndUserIdDeletesOnlyThatUserInThatFamily() {
+		placePresenceRepository.save(new PlacePresence(home, kid));
+		placePresenceRepository.save(new PlacePresence(school, kid));
+		placePresenceRepository.save(new PlacePresence(home, mom));
+		placePresenceRepository.saveAndFlush(new PlacePresence(otherFamilyPlace, kid));
+
+		assertThat(placePresenceRepository.deleteByFamilyIdAndUserId(home.getFamily().getId(), kid.getId()))
+				.isEqualTo(2);
+		assertThat(placePresenceRepository.findPlaceIdsByUserId(kid.getId())).containsExactly(otherFamilyPlace.getId());
+		assertThat(placePresenceRepository.findPlaceIdsByUserId(mom.getId())).containsExactly(home.getId());
 	}
 
 	@Test

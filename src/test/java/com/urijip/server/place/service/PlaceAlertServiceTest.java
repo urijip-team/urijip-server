@@ -160,6 +160,23 @@ class PlaceAlertServiceTest {
 		assertThat(events.stream(PushRequestedEvent.class)).isEmpty();
 	}
 
+	@Test
+	void memberWhoLeftAndRejoinedIsAlertedOnArrivalAgain() {
+		String inviteCode = familyService.getMyFamily(mom.getId()).inviteCode();
+		moveKid("35.1595");
+		familyService.leaveFamily(kid.getId());
+		assertThat(insidePlaces()).isEmpty();
+		familyService.join(kid.getId(), new FamilyJoinRequest(inviteCode));
+		moveKid("35.1700");
+
+		moveKid("35.1595");
+
+		assertThat(events.stream(PushRequestedEvent.class))
+				.filteredOn(event -> event.message().type() == PushType.PLACE)
+				.extracting(event -> event.message().body())
+				.containsExactly("김첫째님이 집에 도착했어요.", "김첫째님이 집에 도착했어요.");
+	}
+
 	private void moveKid(String latitude) {
 		locationService.updateMyLocation(kid.getId(), new LocationUpdateRequest(new BigDecimal(latitude),
 				new BigDecimal(LNG)));

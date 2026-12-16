@@ -1,5 +1,6 @@
 package com.urijip.server.place.service;
 
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -11,10 +12,8 @@ import com.urijip.server.global.push.PushMessage;
 import com.urijip.server.global.push.PushType;
 import com.urijip.server.location.dto.response.LocationChangedMessage;
 import com.urijip.server.location.service.LocationChangedEvent;
-import com.urijip.server.member.service.UserService;
 import com.urijip.server.notification.service.NotificationService;
 import com.urijip.server.place.entity.Place;
-import com.urijip.server.place.entity.PlacePresence;
 import com.urijip.server.place.repository.PlacePresenceRepository;
 import com.urijip.server.place.repository.PlaceRepository;
 import lombok.RequiredArgsConstructor;
@@ -34,7 +33,6 @@ public class PlaceAlertService {
 
 	private final PlaceRepository placeRepository;
 	private final PlacePresenceRepository placePresenceRepository;
-	private final UserService userService;
 	private final FamilyService familyService;
 	private final NotificationService notificationService;
 
@@ -55,12 +53,15 @@ public class PlaceAlertService {
 			double distance = GeoDistance.meters(place.getLatitude().doubleValue(), place.getLongitude().doubleValue(),
 					location.latitude(), location.longitude());
 			boolean wasInside = inside.contains(place.getId());
+			// 같은 회원의 위치가 동시에 들어오면 둘 다 도착(출발)으로 볼 수 있으므로, 기록을 실제로 넣거나 지운 쪽만 알린다.
 			if (!wasInside && distance <= place.getRadiusMeters()) {
-				placePresenceRepository.save(new PlacePresence(place, userService.getUser(userId)));
-				push(event.familyId(), userId, place, "%s님이 %s에 도착했어요.");
+				if (placePresenceRepository.insertIfAbsent(place.getId(), userId, LocalDateTime.now()) == 1) {
+					push(event.familyId(), userId, place, "%s님이 %s에 도착했어요.");
+				}
 			} else if (wasInside && distance > place.getRadiusMeters() + LEAVE_MARGIN_METERS) {
-				placePresenceRepository.deleteByPlaceIdAndUserId(place.getId(), userId);
-				push(event.familyId(), userId, place, "%s님이 %s에서 출발했어요.");
+				if (placePresenceRepository.deleteByPlaceIdAndUserId(place.getId(), userId) == 1) {
+					push(event.familyId(), userId, place, "%s님이 %s에서 출발했어요.");
+				}
 			}
 		}
 	}
