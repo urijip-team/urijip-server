@@ -9,6 +9,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -34,7 +35,14 @@ public interface PhotoRepository extends JpaRepository<Photo, Long> {
 			""")
 	List<AlbumPhotoCount> countByAlbumIds(@Param("albumIds") Collection<Long> albumIds);
 
-	List<Photo> findByAlbumFamilyId(Long familyId);
+	// 가족을 지울 때 S3 파일도 지우려고 key만 읽는다.
+	@Query("select p.imageKey as imageKey, p.thumbnailKey as thumbnailKey from Photo p where p.album.family.id = :familyId")
+	List<PhotoFileKeys> findFileKeysByFamilyId(@Param("familyId") Long familyId);
+
+	// 가족의 사진을 쿼리 한 번으로 지운다. 댓글을 먼저 지우고 앨범의 대표 사진을 비운 뒤에 부른다.
+	@Modifying
+	@Query("delete from Photo p where p.album.id in (select a.id from Album a where a.family.id = :familyId)")
+	int deleteByFamilyId(@Param("familyId") Long familyId);
 
 	@Query("select p.id from Photo p where p.uploader.id = :uploaderId")
 	List<Long> findIdsByUploaderId(@Param("uploaderId") Long uploaderId);

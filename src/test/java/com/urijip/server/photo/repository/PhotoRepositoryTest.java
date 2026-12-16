@@ -13,6 +13,7 @@ import com.urijip.server.member.entity.User;
 import com.urijip.server.member.repository.UserRepository;
 import com.urijip.server.photo.entity.Album;
 import com.urijip.server.photo.entity.Photo;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,9 @@ class PhotoRepositoryTest {
 
 	@Autowired
 	private UserRepository userRepository;
+
+	@Autowired
+	private EntityManager entityManager;
 
 	private User mom;
 
@@ -75,17 +79,52 @@ class PhotoRepositoryTest {
 	}
 
 	@Test
-	void findsPhotosAndAlbumsOfFamily() {
+	void findFileKeysByFamilyIdReturnsKeysOfThatFamilyOnly() {
 		Album summer = album(kims, "여름");
-		Photo a = photoRepository.saveAndFlush(photo(summer, "a"));
-		Photo b = photoRepository.saveAndFlush(photo(summer, "b"));
-		Album other = album(parks, "다른 가족");
-		photoRepository.saveAndFlush(photo(other, "c"));
+		photoRepository.saveAllAndFlush(List.of(photo(summer, "a"), photo(summer, "b")));
+		photoRepository.saveAndFlush(photo(album(parks, "다른 가족"), "c"));
 
-		assertThat(albumRepository.findByFamilyId(kims.getId())).extracting(Album::getId)
-				.containsExactly(summer.getId());
-		assertThat(photoRepository.findByAlbumFamilyId(kims.getId())).extracting(Photo::getId)
-				.containsExactlyInAnyOrder(a.getId(), b.getId());
+		assertThat(photoRepository.findFileKeysByFamilyId(kims.getId()))
+				.extracting(PhotoFileKeys::getImageKey, PhotoFileKeys::getThumbnailKey)
+				.containsExactlyInAnyOrder(tuple("a.jpg", "a_thumb.jpg"), tuple("b.jpg", "b_thumb.jpg"));
+	}
+
+	@Test
+	void clearCoverPhotoByFamilyIdClearsOnlyThatFamilyAlbums() {
+		Album summer = album(kims, "여름");
+		summer.changeCoverPhoto(photoRepository.saveAndFlush(photo(summer, "a")));
+		Album other = album(parks, "다른 가족");
+		other.changeCoverPhoto(photoRepository.saveAndFlush(photo(other, "b")));
+		entityManager.flush();
+
+		albumRepository.clearCoverPhotoByFamilyId(kims.getId());
+		entityManager.clear();
+
+		assertThat(albumRepository.findById(summer.getId()).orElseThrow().getCoverPhoto()).isNull();
+		assertThat(albumRepository.findById(other.getId()).orElseThrow().getCoverPhoto()).isNotNull();
+	}
+
+	@Test
+	void deleteByFamilyIdDeletesOnlyThatFamilyPhotos() {
+		Album summer = album(kims, "여름");
+		Album winter = album(kims, "겨울");
+		photoRepository.saveAllAndFlush(List.of(photo(summer, "a"), photo(winter, "b")));
+		Photo other = photoRepository.saveAndFlush(photo(album(parks, "다른 가족"), "c"));
+
+		assertThat(photoRepository.deleteByFamilyId(kims.getId())).isEqualTo(2);
+		entityManager.clear();
+		assertThat(photoRepository.findAll()).extracting(Photo::getId).containsExactly(other.getId());
+	}
+
+	@Test
+	void deleteAlbumsByFamilyIdDeletesOnlyThatFamilyAlbums() {
+		album(kims, "여름");
+		album(kims, "겨울");
+		Album other = album(parks, "다른 가족");
+
+		assertThat(albumRepository.deleteByFamilyId(kims.getId())).isEqualTo(2);
+		entityManager.clear();
+		assertThat(albumRepository.findAll()).extracting(Album::getId).containsExactly(other.getId());
 	}
 
 	@Test

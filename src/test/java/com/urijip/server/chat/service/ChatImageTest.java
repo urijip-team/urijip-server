@@ -153,9 +153,10 @@ class ChatImageTest {
 		familyService.leaveFamily(mom.getId());
 
 		assertThat(chatMessageRepository.count()).isZero();
-		// 앨범 사진 쪽도 (빈) 삭제 요청을 보내므로 채팅 사진이 든 요청을 찾는다.
+		// 앨범 사진이 없으면 앨범 쪽은 삭제 요청을 보내지 않는다.
 		assertThat(events.stream(PhotoFilesDeletedEvent.class))
-				.anySatisfy(event -> assertThat(event.keys()).containsExactly(key));
+				.singleElement()
+				.satisfies(event -> assertThat(event.keys()).containsExactly(key));
 	}
 
 	private List<String> objectKeys() {
