@@ -92,6 +92,23 @@ class FamilyMemberRepositoryTest {
 	}
 
 	@Test
+	void sameUserInAnotherFamilyIsRejectedByUniqueConstraint() {
+		familyMemberRepository.saveAndFlush(member(mom, FamilyRole.OWNER));
+		Family other = familyRepository.saveAndFlush(Family.builder()
+				.name("박씨네")
+				.inviteCode("B7Q4M1")
+				.owner(mom)
+				.build());
+
+		assertThatThrownBy(() -> familyMemberRepository.saveAndFlush(FamilyMember.builder()
+				.family(other)
+				.user(mom)
+				.role(FamilyRole.OWNER)
+				.build()))
+				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
 	void findFirstByUserIdReturnsMembershipWithFamily() {
 		familyMemberRepository.saveAndFlush(member(mom, FamilyRole.OWNER));
 

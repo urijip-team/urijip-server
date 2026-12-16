@@ -27,6 +27,7 @@ import com.urijip.server.member.entity.User;
 import com.urijip.server.member.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,11 +51,7 @@ public class FamilyService implements FamilyMembershipChecker {
 				.inviteCode(newInviteCode())
 				.owner(owner)
 				.build());
-		familyMemberRepository.save(FamilyMember.builder()
-				.family(family)
-				.user(owner)
-				.role(FamilyRole.OWNER)
-				.build());
+		addMember(family, owner, FamilyRole.OWNER);
 
 		return FamilyResponse.from(family);
 	}
@@ -67,11 +64,7 @@ public class FamilyService implements FamilyMembershipChecker {
 				.orElseThrow(() -> new BusinessException(ErrorCode.INVITE_CODE_NOT_FOUND));
 		User user = userService.getUser(userId);
 
-		familyMemberRepository.save(FamilyMember.builder()
-				.family(family)
-				.user(user)
-				.role(FamilyRole.MEMBER)
-				.build());
+		addMember(family, user, FamilyRole.MEMBER);
 
 		return FamilyResponse.from(family);
 	}
@@ -263,6 +256,20 @@ public class FamilyService implements FamilyMembershipChecker {
 
 	private String normalize(String inviteCode) {
 		return inviteCode.trim().toUpperCase(Locale.ROOT);
+	}
+
+	// 가입·생성 요청이 동시에 와서 validateHasNoFamily를 함께 통과하면 user_id 유니크 제약이 막는다.
+	// 그때도 ALREADY_FAMILY_MEMBER로 응답한다. 예외가 나면 트랜잭션이 롤백되어 만든 가족도 남지 않는다.
+	private void addMember(Family family, User user, FamilyRole role) {
+		try {
+			familyMemberRepository.saveAndFlush(FamilyMember.builder()
+					.family(family)
+					.user(user)
+					.role(role)
+					.build());
+		} catch (DataIntegrityViolationException e) {
+			throw new BusinessException(ErrorCode.ALREADY_FAMILY_MEMBER);
+		}
 	}
 
 	private void validateHasNoFamily(Long userId) {
