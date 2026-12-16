@@ -1,5 +1,6 @@
 package com.urijip.server.member.repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -15,6 +16,17 @@ import org.springframework.data.repository.query.Param;
 public interface DeviceTokenRepository extends JpaRepository<DeviceToken, Long> {
 
 	Optional<DeviceToken> findByFcmToken(String fcmToken);
+
+	// 토큰이 없으면 넣고, 있으면 그 토큰의 회원·플랫폼·갱신 시각을 바꾼다. 같은 토큰이 동시에 등록돼도
+	// fcm_token 유니크 제약 오류가 나지 않도록 한 문장으로 한다. 네이티브라 enum은 이름(문자열)으로 넘긴다.
+	@Modifying
+	@Query(value = """
+			insert into device_tokens (user_id, fcm_token, platform, updated_at)
+			values (:userId, :fcmToken, :platform, :updatedAt) as new
+			on duplicate key update user_id = new.user_id, platform = new.platform, updated_at = new.updated_at
+			""", nativeQuery = true)
+	int upsert(@Param("userId") Long userId, @Param("fcmToken") String fcmToken, @Param("platform") String platform,
+			@Param("updatedAt") LocalDateTime updatedAt);
 
 	long deleteByFcmTokenAndUserId(String fcmToken, Long userId);
 

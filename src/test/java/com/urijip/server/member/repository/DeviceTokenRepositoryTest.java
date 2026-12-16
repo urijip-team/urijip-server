@@ -66,6 +66,22 @@ class DeviceTokenRepositoryTest {
 	}
 
 	@Test
+	void upsertInsertsNewTokenAndUpdatesExistingOne() {
+		User dad = saveUser("dad@example.com", "김아빠");
+		LocalDateTime first = LocalDateTime.of(2026, 12, 17, 8, 0);
+		LocalDateTime second = first.plusHours(1);
+
+		deviceTokenRepository.upsert(mom.getId(), "fcm-1", "ANDROID", first);
+		deviceTokenRepository.upsert(dad.getId(), "fcm-1", "IOS", second);
+
+		assertThat(deviceTokenRepository.findAll()).singleElement().satisfies(token -> {
+			assertThat(token.getUser().getId()).isEqualTo(dad.getId());
+			assertThat(token.getPlatform()).isEqualTo(Platform.IOS);
+			assertThat(token.getUpdatedAt()).isEqualTo(second);
+		});
+	}
+
+	@Test
 	void duplicatedFcmTokenIsRejectedByUniqueConstraint() {
 		deviceTokenRepository.saveAndFlush(new DeviceToken(mom, "fcm-1", Platform.ANDROID));
 		User dad = saveUser("dad@example.com", "김아빠");
