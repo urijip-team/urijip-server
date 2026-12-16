@@ -89,6 +89,19 @@ class PlacePresenceRepositoryTest {
 	}
 
 	@Test
+	void deleteByFamilyIdAndUserIdDeletesOnlyThatUserInThatFamily() {
+		placePresenceRepository.save(new PlacePresence(home, kid));
+		placePresenceRepository.save(new PlacePresence(school, kid));
+		placePresenceRepository.save(new PlacePresence(home, mom));
+		placePresenceRepository.saveAndFlush(new PlacePresence(otherFamilyPlace, kid));
+
+		assertThat(placePresenceRepository.deleteByFamilyIdAndUserId(home.getFamily().getId(), kid.getId()))
+				.isEqualTo(2);
+		assertThat(placePresenceRepository.findPlaceIdsByUserId(kid.getId())).containsExactly(otherFamilyPlace.getId());
+		assertThat(placePresenceRepository.findPlaceIdsByUserId(mom.getId())).containsExactly(home.getId());
+	}
+
+	@Test
 	void deletesByPlaceAndUserByPlaceAndByFamily() {
 		placePresenceRepository.save(new PlacePresence(home, kid));
 		placePresenceRepository.save(new PlacePresence(home, mom));

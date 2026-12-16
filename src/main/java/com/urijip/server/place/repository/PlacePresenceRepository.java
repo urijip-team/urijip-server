@@ -37,4 +37,11 @@ public interface PlacePresenceRepository extends JpaRepository<PlacePresence, Lo
 	@Query("delete from PlacePresence p where p.place.id in (select pl.id from Place pl where pl.family.id = :familyId)")
 	int deleteByFamilyId(@Param("familyId") Long familyId);
 
+	@Modifying
+	@Query("""
+			delete from PlacePresence p
+			where p.user.id = :userId and p.place.id in (select pl.id from Place pl where pl.family.id = :familyId)
+			""")
+	int deleteByFamilyIdAndUserId(@Param("familyId") Long familyId, @Param("userId") Long userId);
+
 }
