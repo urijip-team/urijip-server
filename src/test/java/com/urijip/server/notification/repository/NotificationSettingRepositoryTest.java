@@ -41,6 +41,27 @@ class NotificationSettingRepositoryTest {
 	}
 
 	@Test
+	void insertIfAbsentCreatesAllOnRowOnlyOnce() {
+		User mom = saveUser("mom@example.com");
+
+		assertThat(notificationSettingRepository.insertIfAbsent(mom.getId())).isEqualTo(1);
+		assertThat(notificationSettingRepository.insertIfAbsent(mom.getId())).isZero();
+
+		NotificationSetting saved = notificationSettingRepository.findForUpdateById(mom.getId()).orElseThrow();
+		assertThat(saved.isChat()).isTrue();
+		assertThat(saved.isSchedule()).isTrue();
+		assertThat(saved.isAllowance()).isTrue();
+		assertThat(saved.isNotice()).isTrue();
+		assertThat(saved.isPlace()).isTrue();
+	}
+
+	@Test
+	void insertIfAbsentIgnoresUnknownUser() {
+		assertThat(notificationSettingRepository.insertIfAbsent(999_999L)).isZero();
+		assertThat(notificationSettingRepository.findForUpdateById(999_999L)).isEmpty();
+	}
+
+	@Test
 	void findUserIdsWithNoticeOffReturnsOnlyThoseUsers() {
 		User mom = saveUser("mom@example.com");
 		User dad = saveUser("dad@example.com");

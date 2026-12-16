@@ -52,6 +52,23 @@ class UserLocationRepositoryTest {
 	}
 
 	@Test
+	void insertIfAbsentCreatesSharingRowOnlyOnce() {
+		assertThat(userLocationRepository.insertIfAbsent(mom.getId())).isEqualTo(1);
+		assertThat(userLocationRepository.insertIfAbsent(mom.getId())).isZero();
+
+		UserLocation saved = userLocationRepository.findForUpdateById(mom.getId()).orElseThrow();
+		assertThat(saved.isSharingEnabled()).isTrue();
+		assertThat(saved.getLatitude()).isNull();
+		assertThat(saved.getUpdatedAt()).isNull();
+	}
+
+	@Test
+	void insertIfAbsentIgnoresUnknownUser() {
+		assertThat(userLocationRepository.insertIfAbsent(999_999L)).isZero();
+		assertThat(userLocationRepository.findForUpdateById(999_999L)).isEmpty();
+	}
+
+	@Test
 	void savedLocationKeepsSevenDecimalPlaces() {
 		UserLocation location = new UserLocation(mom);
 		location.updateLocation(new BigDecimal("37.5665123"), new BigDecimal("-126.9780456"),
