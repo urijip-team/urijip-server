@@ -2,14 +2,7 @@ package com.urijip.server.allowance.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
 import com.urijip.server.TestcontainersConfiguration;
 import com.urijip.server.allowance.dto.request.AllowanceCreateRequest;
@@ -23,6 +16,7 @@ import com.urijip.server.global.exception.BusinessException;
 import com.urijip.server.global.exception.ErrorCode;
 import com.urijip.server.member.entity.User;
 import com.urijip.server.member.repository.UserRepository;
+import com.urijip.server.support.Concurrently;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -78,7 +72,7 @@ class AllowanceConcurrencyTest {
 		Long requestId = allowanceService.create(kid.getId(),
 				new AllowanceCreateRequest(familyId, mom.getId(), 30000, null)).requestId();
 
-		List<Object> results = runConcurrently(
+		List<Object> results = Concurrently.run(
 				() -> allowanceService.changeStatus(requestId, mom.getId(), new AllowanceStatusRequest(AllowanceStatus.SENT)),
 				() -> allowanceService.changeStatus(requestId, mom.getId(),
 						new AllowanceStatusRequest(AllowanceStatus.REJECTED)));
@@ -86,30 +80,6 @@ class AllowanceConcurrencyTest {
 		assertThat(results).filteredOn(BusinessException.class::isInstance).singleElement()
 				.extracting("errorCode").isEqualTo(ErrorCode.ALLOWANCE_ALREADY_HANDLED);
 		assertThat(results).filteredOn(result -> !(result instanceof Throwable)).hasSize(1);
-	}
-
-	// 모든 작업을 한꺼번에 시작하고 결과나 던진 예외를 모은다.
-	private List<Object> runConcurrently(Callable<?>... tasks) throws InterruptedException {
-		CountDownLatch start = new CountDownLatch(1);
-		try (ExecutorService executor = Executors.newFixedThreadPool(tasks.length)) {
-			List<Future<?>> futures = new ArrayList<>();
-			for (Callable<?> task : tasks) {
-				futures.add(executor.submit(() -> {
-					start.await();
-					return task.call();
-				}));
-			}
-			start.countDown();
-			List<Object> results = new ArrayList<>();
-			for (Future<?> future : futures) {
-				try {
-					results.add(future.get());
-				} catch (ExecutionException e) {
-					results.add(e.getCause());
-				}
-			}
-			return results;
-		}
 	}
 
 	private User saveUser(String email, String name) {
