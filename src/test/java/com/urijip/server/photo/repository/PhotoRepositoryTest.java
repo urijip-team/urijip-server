@@ -79,20 +79,6 @@ class PhotoRepositoryTest {
 	}
 
 	@Test
-	void findsPhotosAndAlbumsOfFamily() {
-		Album summer = album(kims, "여름");
-		Photo a = photoRepository.saveAndFlush(photo(summer, "a"));
-		Photo b = photoRepository.saveAndFlush(photo(summer, "b"));
-		Album other = album(parks, "다른 가족");
-		photoRepository.saveAndFlush(photo(other, "c"));
-
-		assertThat(albumRepository.findByFamilyId(kims.getId())).extracting(Album::getId)
-				.containsExactly(summer.getId());
-		assertThat(photoRepository.findByAlbumFamilyId(kims.getId())).extracting(Photo::getId)
-				.containsExactlyInAnyOrder(a.getId(), b.getId());
-	}
-
-	@Test
 	void findFileKeysByFamilyIdReturnsKeysOfThatFamilyOnly() {
 		Album summer = album(kims, "여름");
 		photoRepository.saveAllAndFlush(List.of(photo(summer, "a"), photo(summer, "b")));

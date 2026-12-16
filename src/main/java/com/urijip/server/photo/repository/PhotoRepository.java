@@ -35,8 +35,6 @@ public interface PhotoRepository extends JpaRepository<Photo, Long> {
 			""")
 	List<AlbumPhotoCount> countByAlbumIds(@Param("albumIds") Collection<Long> albumIds);
 
-	List<Photo> findByAlbumFamilyId(Long familyId);
-
 	// 가족을 지울 때 S3 파일도 지우려고 key만 읽는다.
 	@Query("select p.imageKey as imageKey, p.thumbnailKey as thumbnailKey from Photo p where p.album.family.id = :familyId")
 	List<PhotoFileKeys> findFileKeysByFamilyId(@Param("familyId") Long familyId);
