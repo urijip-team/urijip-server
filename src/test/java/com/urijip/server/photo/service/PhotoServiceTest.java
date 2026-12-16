@@ -27,11 +27,15 @@ import com.urijip.server.member.entity.User;
 import com.urijip.server.member.repository.UserRepository;
 import com.urijip.server.photo.TestImages;
 import com.urijip.server.photo.dto.request.AlbumCreateRequest;
+import com.urijip.server.photo.dto.request.PhotoCommentCreateRequest;
 import com.urijip.server.photo.dto.request.PhotoPageRequest;
 import com.urijip.server.photo.dto.response.AlbumResponse;
 import com.urijip.server.photo.dto.response.PhotoResponse;
+import com.urijip.server.photo.entity.Album;
 import com.urijip.server.photo.repository.AlbumRepository;
+import com.urijip.server.photo.repository.PhotoCommentRepository;
 import com.urijip.server.photo.repository.PhotoRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,6 +74,15 @@ class PhotoServiceTest {
 
 	@Autowired
 	private AlbumRepository albumRepository;
+
+	@Autowired
+	private PhotoCommentService photoCommentService;
+
+	@Autowired
+	private PhotoCommentRepository photoCommentRepository;
+
+	@Autowired
+	private EntityManager entityManager;
 
 	@Autowired
 	private S3Client s3Client;
@@ -258,19 +271,42 @@ class PhotoServiceTest {
 	}
 
 	@Test
-	void deletingFamilyRemovesAlbumsAndPhotosEvenWithCover() {
-		photoService.upload(album.id(), mom.getId(), List.of(TestImages.jpeg(10, 10), TestImages.jpeg(10, 10)));
+	void deletingFamilyRemovesAlbumsPhotosAndCommentsEvenWithCover() {
+		List<PhotoResponse> photos = photoService.upload(album.id(), mom.getId(),
+				List.of(TestImages.jpeg(10, 10), TestImages.jpeg(10, 10)));
+		photoCommentService.create(photos.getFirst().id(), dad.getId(), new PhotoCommentCreateRequest("예쁘다"));
 		albumService.create(family.id(), mom.getId(), new AlbumCreateRequest("빈 앨범"));
+		User park = saveUser("park@example.com", "박엄마");
+		FamilyResponse parks = familyService.create(park.getId(), new FamilyCreateRequest("박씨네"));
+		AlbumResponse parksAlbum = albumService.create(parks.id(), park.getId(), new AlbumCreateRequest("겨울"));
+		photoService.upload(parksAlbum.id(), park.getId(), List.of(TestImages.jpeg(10, 10)));
+		// 사진·앨범은 벌크 삭제되므로, 읽어 둔 엔티티가 남지 않게 트랜잭션 경계를 흉내 낸다.
+		entityManager.flush();
+		entityManager.clear();
+		familyService.removeMember(family.id(), dad.getId(), dad.getId());
+
+		familyService.removeMember(family.id(), mom.getId(), mom.getId());
+
+		assertThat(albumRepository.findAll()).extracting(Album::getId).containsExactly(parksAlbum.id());
+		assertThat(photoRepository.findAll()).singleElement()
+				.satisfies(photo -> assertThat(photo.getAlbum().getId()).isEqualTo(parksAlbum.id()));
+		assertThat(photoCommentRepository.count()).isZero();
+		assertThat(events.stream(PhotoFilesDeletedEvent.class))
+				.singleElement()
+				.extracting(event -> event.keys().size())
+				.isEqualTo(4);
+	}
+
+	@Test
+	void deletingFamilyWithoutPhotosRequestsNoFileDeletion() {
+		entityManager.flush();
+		entityManager.clear();
 		familyService.removeMember(family.id(), dad.getId(), dad.getId());
 
 		familyService.removeMember(family.id(), mom.getId(), mom.getId());
 
 		assertThat(albumRepository.count()).isZero();
-		assertThat(photoRepository.count()).isZero();
-		assertThat(events.stream(PhotoFilesDeletedEvent.class))
-				.singleElement()
-				.extracting(event -> event.keys().size())
-				.isEqualTo(4);
+		assertThat(events.stream(PhotoFilesDeletedEvent.class)).isEmpty();
 	}
 
 	private List<String> objectKeys() {

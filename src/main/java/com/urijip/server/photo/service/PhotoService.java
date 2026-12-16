@@ -119,22 +119,23 @@ public class PhotoService {
 		return photo;
 	}
 
-	// 댓글은 사진을 참조하므로 먼저 지운다. albums와 photos가 서로를 참조하므로 대표 사진을 먼저 비운다.
-	// Hibernate는 UPDATE를 DELETE보다 먼저 실행한다.
+	// 사진이 많을 수 있어 행마다 지우지 않고 쿼리 몇 번으로 지운다. 댓글은 사진을 참조하므로 먼저 지우고,
+	// albums와 photos가 서로를 참조하므로 대표 사진을 비운 뒤 사진, 앨범 순으로 지운다. S3 파일은 커밋 뒤에 지운다.
 	@EventListener
 	public void onFamilyDeleted(FamilyDeletedEvent event) {
-		photoCommentRepository.deleteByFamilyId(event.familyId());
-		List<Album> albums = albumRepository.findByFamilyId(event.familyId());
-		List<Photo> photos = photoRepository.findByAlbumFamilyId(event.familyId());
-		List<String> keys = photos.stream()
+		Long familyId = event.familyId();
+		List<String> keys = photoRepository.findFileKeysByFamilyId(familyId).stream()
 				.flatMap(photo -> Stream.of(photo.getImageKey(), photo.getThumbnailKey()))
 				.toList();
 
-		albums.forEach(album -> album.changeCoverPhoto(null));
-		photoRepository.deleteAll(photos);
-		albumRepository.deleteAll(albums);
+		photoCommentRepository.deleteByFamilyId(familyId);
+		albumRepository.clearCoverPhotoByFamilyId(familyId);
+		photoRepository.deleteByFamilyId(familyId);
+		albumRepository.deleteByFamilyId(familyId);
 
-		eventPublisher.publishEvent(new PhotoFilesDeletedEvent(keys));
+		if (!keys.isEmpty()) {
+			eventPublisher.publishEvent(new PhotoFilesDeletedEvent(keys));
+		}
 	}
 
 	// 대표 사진이면 남은 사진 중 가장 최근 것이 대표가 된다. 댓글도 함께 지우고, S3 파일은 커밋 뒤에 지운다.
