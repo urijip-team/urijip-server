@@ -11,6 +11,8 @@ import java.util.stream.Collectors;
 import com.urijip.server.family.dto.response.FamilyMemberResponse;
 import com.urijip.server.family.dto.response.FamilyResponse;
 import com.urijip.server.family.service.FamilyService;
+import com.urijip.server.global.exception.BusinessException;
+import com.urijip.server.global.exception.ErrorCode;
 import com.urijip.server.location.dto.request.LocationSendRequest;
 import com.urijip.server.location.dto.request.LocationSharingRequest;
 import com.urijip.server.location.dto.request.LocationUpdateRequest;
@@ -19,7 +21,6 @@ import com.urijip.server.location.dto.response.LocationChangedMessage;
 import com.urijip.server.location.dto.response.LocationSharingResponse;
 import com.urijip.server.location.entity.UserLocation;
 import com.urijip.server.location.repository.UserLocationRepository;
-import com.urijip.server.member.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -33,7 +34,6 @@ public class LocationService {
 	private static final int SCALE = 7;
 
 	private final UserLocationRepository userLocationRepository;
-	private final UserService userService;
 	private final FamilyService familyService;
 	private final ApplicationEventPublisher eventPublisher;
 
@@ -87,9 +87,14 @@ public class LocationService {
 						new LocationChangedEvent(familyId, LocationChangedMessage.from(location))));
 	}
 
+	// 같은 회원의 요청이 동시에 와도 행을 두 번 만들다 실패하지 않고, 바꾸는 동안 다른 요청이 끼어들지 못하게 잠가서 읽는다.
+	// 잠금 없는 조회로 행이 없을 때만 만든다. 없는 행을 먼저 잠그면 MySQL 갭 락 때문에 동시 생성이 교착에 빠진다.
 	private UserLocation getOrCreate(Long userId) {
-		return userLocationRepository.findById(userId)
-				.orElseGet(() -> userLocationRepository.save(new UserLocation(userService.getUser(userId))));
+		if (!userLocationRepository.existsById(userId)) {
+			userLocationRepository.insertIfAbsent(userId);
+		}
+		return userLocationRepository.findForUpdateById(userId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
 	}
 
 	private BigDecimal scale(BigDecimal value) {
