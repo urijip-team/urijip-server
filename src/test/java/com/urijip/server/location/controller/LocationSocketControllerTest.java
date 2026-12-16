@@ -18,6 +18,7 @@ import com.urijip.server.family.dto.request.FamilyCreateRequest;
 import com.urijip.server.family.dto.request.FamilyJoinRequest;
 import com.urijip.server.family.dto.response.FamilyResponse;
 import com.urijip.server.family.service.FamilyService;
+import com.urijip.server.global.security.FamilySubscriptionRevoker;
 import com.urijip.server.global.security.JwtProvider;
 import com.urijip.server.location.dto.request.LocationSharingRequest;
 import com.urijip.server.location.dto.request.LocationUpdateRequest;
@@ -52,6 +53,8 @@ class LocationSocketControllerTest {
 
 	private static final long TIMEOUT_SECONDS = 5;
 
+	private static final long QUIET_MILLIS = 500;
+
 	@LocalServerPort
 	private int port;
 
@@ -63,6 +66,9 @@ class LocationSocketControllerTest {
 
 	@Autowired
 	private LocationService locationService;
+
+	@Autowired
+	private FamilySubscriptionRevoker familySubscriptionRevoker;
 
 	@Autowired
 	private UserLocationRepository userLocationRepository;
@@ -215,6 +221,39 @@ class LocationSocketControllerTest {
 				.containsEntry("updatedAt", null);
 	}
 
+	@Test
+	void revokedMemberStopsReceivingFamilyMessages() throws Exception {
+		MessageCollector momInbox = subscribeLocation(mom);
+		MessageCollector dadInbox = subscribeLocation(dad);
+		awaitBothSubscribed(momInbox, dadInbox);
+
+		familySubscriptionRevoker.revoke(familyId, dad.getId());
+
+		assertOnlyMomReceivesNextLocation(momInbox, dadInbox);
+	}
+
+	// 두 구독이 모두 서버에 등록될 때까지 기다리고, 그동안 받은 메시지는 버린다.
+	private void awaitBothSubscribed(MessageCollector momInbox, MessageCollector dadInbox) throws InterruptedException {
+		dadInbox.awaitWhileRepeating(this::sendMomLocation);
+		momInbox.awaitWhileRepeating(this::sendMomLocation);
+		Thread.sleep(QUIET_MILLIS);
+		momInbox.clear();
+		dadInbox.clear();
+	}
+
+	// 브로커는 한 메시지를 구독자들에게 함께 보내므로, 엄마가 받은 뒤 잠시 기다려도 아빠에게 오지 않으면 받지 않은 것이다.
+	private void assertOnlyMomReceivesNextLocation(MessageCollector momInbox, MessageCollector dadInbox)
+			throws InterruptedException {
+		sendMomLocation();
+		assertThat(momInbox.poll(TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS))).isNotNull();
+		assertThat(dadInbox.poll(QUIET_MILLIS)).isNull();
+	}
+
+	private void sendMomLocation() {
+		locationService.updateMyLocation(mom.getId(),
+				new LocationUpdateRequest(new BigDecimal("37.5665"), new BigDecimal("126.978")));
+	}
+
 	private MessageCollector subscribeLocation(User user) throws Exception {
 		MessageCollector collector = new MessageCollector();
 		connect(token(user), new LinkedBlockingQueue<>()).subscribe("/sub/family/" + familyId + "/location",
@@ -299,6 +338,14 @@ class LocationSocketControllerTest {
 		@SuppressWarnings("unchecked")
 		public void handleFrame(StompHeaders headers, Object payload) {
 			messages.add((Map<String, Object>) payload);
+		}
+
+		Map<String, Object> poll(long millis) throws InterruptedException {
+			return messages.poll(millis, TimeUnit.MILLISECONDS);
+		}
+
+		void clear() {
+			messages.clear();
 		}
 
 		// 구독이 서버에 등록되기 전에 보낸 메시지는 사라지므로, 받을 때까지 같은 동작을 되풀이한다.
