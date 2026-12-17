@@ -81,7 +81,7 @@ public class TodoService {
 	}
 
 	private Todo getAccessibleTodo(Long todoId, Long userId) {
-		Todo todo = todoRepository.findById(todoId)
+		Todo todo = todoRepository.findForUpdateById(todoId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.TODO_NOT_FOUND));
 		familyService.validateActiveMember(todo.getFamily().getId(), userId);
 		return todo;

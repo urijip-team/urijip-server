@@ -100,7 +100,7 @@ public class ScheduleService {
 	}
 
 	private Schedule getAccessibleSchedule(Long scheduleId, Long userId) {
-		Schedule schedule = scheduleRepository.findById(scheduleId)
+		Schedule schedule = scheduleRepository.findForUpdateById(scheduleId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.SCHEDULE_NOT_FOUND));
 		familyService.validateActiveMember(schedule.getFamily().getId(), userId);
 		return schedule;
