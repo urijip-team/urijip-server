@@ -56,9 +56,10 @@ public class SosService {
 	}
 
 	// 같은 가족이면 보낸 사람이 아니어도 해제할 수 있다.
+	// 가족 여럿이 동시에 해제해도 한 번만 해제되도록 SOS 행을 잠가 읽는다. 뒤의 요청은 SOS_ALREADY_RESOLVED.
 	@Transactional
 	public SosResponse resolve(Long sosId, Long userId) {
-		SosAlert alert = sosAlertRepository.findById(sosId)
+		SosAlert alert = sosAlertRepository.findForUpdateById(sosId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.SOS_NOT_FOUND));
 		Map<Long, String> names = displayNames(alert.getFamily().getId(), userId);
 		if (alert.isResolved()) {
