@@ -13,6 +13,10 @@ import org.springframework.data.repository.query.Param;
 
 public interface FamilyMemberRepository extends JpaRepository<FamilyMember, Long> {
 
+	// 가족 행을 잠근 뒤 최신 멤버 수를 센다. 일반 조회는 트랜잭션에서 처음 읽은 때의 스냅샷을 볼 수 있어 잠금 읽기(FOR SHARE)로 센다.
+	@Query(value = "select count(*) from family_members where family_id = :familyId for share", nativeQuery = true)
+	long countByFamilyIdForShare(@Param("familyId") Long familyId);
+
 	boolean existsByUserId(Long userId);
 
 	boolean existsByFamilyIdAndUserId(Long familyId, Long userId);

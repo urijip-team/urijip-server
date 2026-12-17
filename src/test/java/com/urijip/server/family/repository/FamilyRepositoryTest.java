@@ -48,6 +48,15 @@ class FamilyRepositoryTest {
 	}
 
 	@Test
+	void findForUpdateByIdFindsFamilyOrNothing() {
+		Family saved = familyRepository.saveAndFlush(family("A3K9P2"));
+
+		assertThat(familyRepository.findForUpdateById(saved.getId())).get()
+				.extracting(Family::getId).isEqualTo(saved.getId());
+		assertThat(familyRepository.findForUpdateById(999_999L)).isEmpty();
+	}
+
+	@Test
 	void savedFamilyGetsActiveStatusAndCreatedAt() {
 		Family saved = familyRepository.saveAndFlush(family("A3K9P2"));
 
