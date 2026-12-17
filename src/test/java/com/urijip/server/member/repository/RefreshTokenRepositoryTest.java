@@ -93,6 +93,16 @@ class RefreshTokenRepositoryTest {
 	}
 
 	@Test
+	void deleteByTokenReturnsHowManyRowsWereDeleted() {
+		refreshTokenRepository.saveAndFlush(new RefreshToken(user, "token-1", EXPIRES_AT));
+		refreshTokenRepository.saveAndFlush(new RefreshToken(user, "token-2", EXPIRES_AT));
+
+		assertThat(refreshTokenRepository.deleteByToken("token-1")).isEqualTo(1);
+		assertThat(refreshTokenRepository.deleteByToken("token-1")).isZero();
+		assertThat(refreshTokenRepository.findByToken("token-2")).isPresent();
+	}
+
+	@Test
 	void deleteByTokenAndUserIdDeletesOwnToken() {
 		refreshTokenRepository.saveAndFlush(new RefreshToken(user, "token-1", EXPIRES_AT));
 
