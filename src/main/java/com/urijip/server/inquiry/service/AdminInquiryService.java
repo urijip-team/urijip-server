@@ -40,9 +40,10 @@ public class AdminInquiryService {
 	}
 
 	// 답변은 한 번만 할 수 있다. 답변하면 문의한 회원에게 푸시한다.
+	// 동시에 두 번 답변해도 먼저 한 답변만 남도록 문의 행을 잠가 읽는다. 뒤의 요청은 INQUIRY_ALREADY_ANSWERED.
 	@Transactional
 	public AdminInquiryResponse answer(Long inquiryId, Long adminId, AdminInquiryAnswerRequest request) {
-		Inquiry inquiry = inquiryRepository.findById(inquiryId)
+		Inquiry inquiry = inquiryRepository.findForUpdateById(inquiryId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.INQUIRY_NOT_FOUND));
 		if (inquiry.isAnswered()) {
 			throw new BusinessException(ErrorCode.INQUIRY_ALREADY_ANSWERED);
