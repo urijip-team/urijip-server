@@ -5,10 +5,12 @@ import java.util.List;
 import java.util.Optional;
 
 import com.urijip.server.photo.entity.Photo;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -24,7 +26,20 @@ public interface PhotoRepository extends JpaRepository<Photo, Long> {
 	@EntityGraph(attributePaths = "uploader")
 	List<Photo> findByIdIn(Collection<Long> photoIds);
 
+	// 대표 사진을 지울 때 대신할 사진을 고른다. 앨범을 잠근 뒤 부르며, 그 사이 지워진 사진을 고르지 않도록
+	// 잠금 읽기(FOR SHARE)로 최신 값을 본다.
+	@Lock(LockModeType.PESSIMISTIC_READ)
 	Optional<Photo> findFirstByAlbumIdAndIdNotOrderByIdDesc(Long albumId, Long excludedPhotoId);
+
+	// 엔티티를 영속성 컨텍스트에 올리지 않고 앨범 id만 읽는다. 앨범을 잠가 읽을 때 미리 읽어 둔 옛 값이 섞이지 않게 한다.
+	@Query("select p.album.id from Photo p where p.id = :id")
+	Optional<Long> findAlbumIdById(@Param("id") Long id);
+
+	// 앨범을 잠근 뒤 지울 사진을 잠가(FOR UPDATE) 읽는다. 같은 사진을 동시에 지우면 뒤의 요청은 사진이 없다.
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select p from Photo p where p.id = :id")
+	Optional<Photo> findForUpdateById(@Param("id") Long id);
+
 
 	// 여러 앨범의 사진 수를 쿼리 한 번으로 센다. 사진이 없는 앨범은 결과에 없다.
 	@Query("""

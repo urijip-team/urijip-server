@@ -3,6 +3,7 @@ package com.urijip.server.photo.service;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -84,7 +85,8 @@ public class PhotoService {
 	// 올린 사람만 지울 수 있다.
 	@Transactional
 	public void delete(Long photoId, Long userId) {
-		Photo photo = getAccessiblePhoto(photoId, userId);
+		Photo photo = lockPhoto(photoId).orElseThrow(() -> new BusinessException(ErrorCode.PHOTO_NOT_FOUND));
+		albumService.getAccessibleAlbum(photo.getAlbum().getId(), userId);
 		if (!photo.getUploader().getId().equals(userId)) {
 			throw new BusinessException(ErrorCode.NOT_PHOTO_UPLOADER);
 		}
@@ -95,7 +97,7 @@ public class PhotoService {
 	// 관리자가 신고된 사진을 지울 때 쓴다. 올린 사람인지 보지 않으며, 이미 없는 사진이면 아무것도 하지 않는다.
 	@Transactional
 	public void deleteByAdmin(Long photoId) {
-		photoRepository.findWithAlbumById(photoId).ifPresent(this::remove);
+		lockPhoto(photoId).ifPresent(this::remove);
 	}
 
 	// 관리자가 신고된 사진을 볼 때 쓴다. 가족 멤버인지 보지 않으며, 없는 id는 건너뛴다.
@@ -138,6 +140,16 @@ public class PhotoService {
 		}
 	}
 
+	// 지울 사진의 앨범을 먼저 잠가 같은 앨범의 사진 지우기·올리기를 한 번에 하나씩 처리하고, 사진은 그 뒤 잠가 읽는다.
+	// 잠그는 순서는 늘 앨범 → 사진이다. 사진 엔티티를 먼저 읽으면 앨범을 잠가 읽어도 옛 대표 사진이 남으므로 앨범 id만 읽는다.
+	private Optional<Photo> lockPhoto(Long photoId) {
+		return photoRepository.findAlbumIdById(photoId)
+				.flatMap(albumId -> {
+					albumRepository.findForUpdateById(albumId);
+					return photoRepository.findForUpdateById(photoId);
+				});
+	}
+
 	// 대표 사진이면 남은 사진 중 가장 최근 것이 대표가 된다. 댓글도 함께 지우고, S3 파일은 커밋 뒤에 지운다.
 	private void remove(Photo photo) {
 		Album album = photo.getAlbum();
@@ -165,7 +177,9 @@ public class PhotoService {
 		return new UploadedPhoto(imageKey, thumbnailKey);
 	}
 
+	// 앨범을 잠가, 동시에 대표 사진이 지워져도 대표 사진이 비었는지 최신 값으로 본다.
 	private List<PhotoResponse> savePhotos(Long albumId, Long userId, List<UploadedPhoto> uploaded) {
+		albumRepository.findForUpdateById(albumId);
 		Album album = albumService.getAccessibleAlbum(albumId, userId);
 		User uploader = userService.getUser(userId);
 
