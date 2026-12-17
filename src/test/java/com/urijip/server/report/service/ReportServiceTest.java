@@ -179,8 +179,13 @@ class ReportServiceTest {
 
 	@Test
 	void getHistoryAgainstShowsRecentTenButCountsAll() {
+		// 같은 대상에 처리를 기다리는 신고는 하나뿐이므로, 마지막 것만 남기고 처리한 뒤 다음 신고를 넣는다.
 		for (int i = 0; i < 12; i++) {
-			reportRepository.save(new Report(stranger, ReportTargetType.USER, mom.getId(), "욕설 " + i));
+			Report report = reportRepository.save(new Report(stranger, ReportTargetType.USER, mom.getId(), "욕설 " + i));
+			if (i < 11) {
+				report.handle(mom, ReportStatus.REJECTED);
+				reportRepository.flush();
+			}
 		}
 
 		ReportHistoryResponse history = reportService.getHistoryAgainst(mom.getId());
@@ -198,9 +203,10 @@ class ReportServiceTest {
 	@Test
 	void countPendingSkipsHandledReports() {
 		long before = reportService.countPending();
-		reportRepository.save(new Report(mom, ReportTargetType.USER, stranger.getId(), "욕설"));
 		Report handled = reportRepository.save(new Report(mom, ReportTargetType.USER, stranger.getId(), "도배"));
 		handled.handle(mom, ReportStatus.REJECTED);
+		reportRepository.flush();
+		reportRepository.save(new Report(mom, ReportTargetType.USER, stranger.getId(), "욕설"));
 
 		assertThat(reportService.countPending()).isEqualTo(before + 1);
 	}

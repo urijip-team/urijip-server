@@ -1,6 +1,7 @@
 package com.urijip.server.report.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 
@@ -17,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Limit;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -65,6 +67,26 @@ class ReportRepositoryTest {
 		assertThat(reportRepository.findAgainstUser(7L, List.of(), Limit.of(10)))
 				.extracting(Report::getId).containsExactly(onUser.getId());
 		assertThat(reportRepository.countAgainstUser(7L, List.of())).isEqualTo(1);
+	}
+
+	@Test
+	void secondPendingReportOnSameTargetIsRejectedByUniqueIndex() {
+		reportRepository.saveAndFlush(new Report(mom, ReportTargetType.USER, 7L, "욕설"));
+
+		assertThatThrownBy(() -> reportRepository.saveAndFlush(new Report(mom, ReportTargetType.USER, 7L, "또 욕설")))
+				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	void handledReportDoesNotBlockNewReportOnSameTarget() {
+		Report handled = reportRepository.saveAndFlush(new Report(mom, ReportTargetType.USER, 7L, "욕설"));
+		handled.handle(mom, ReportStatus.REJECTED);
+		reportRepository.saveAndFlush(handled);
+
+		reportRepository.saveAndFlush(new Report(mom, ReportTargetType.USER, 7L, "또 욕설"));
+		reportRepository.saveAndFlush(new Report(mom, ReportTargetType.PHOTO, 7L, "대상 종류가 다름"));
+
+		assertThat(reportRepository.count()).isEqualTo(3);
 	}
 
 	@Test
