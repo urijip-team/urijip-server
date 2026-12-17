@@ -19,6 +19,7 @@ import com.urijip.server.report.entity.ReportTargetType;
 import com.urijip.server.support.Concurrently;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -46,6 +47,8 @@ class ReportConcurrencyTest {
 
 	private User mom;
 
+	private User dad;
+
 	private User stranger;
 
 	private User admin;
@@ -53,6 +56,7 @@ class ReportConcurrencyTest {
 	@BeforeEach
 	void setUp() {
 		mom = saveUser("report-mom@example.com", "김엄마");
+		dad = saveUser("report-dad@example.com", "김아빠");
 		stranger = saveUser("report-stranger@example.com", "남");
 		admin = User.builder().email("report-admin@example.com").password("encoded-password").name("관리자").build();
 		ReflectionTestUtils.setField(admin, "role", Role.ADMIN);
@@ -62,8 +66,8 @@ class ReportConcurrencyTest {
 	@AfterEach
 	void tearDown() {
 		jdbcTemplate.update("DELETE FROM admin_logs WHERE admin_id = ?", admin.getId());
-		jdbcTemplate.update("DELETE FROM reports WHERE reporter_id = ?", mom.getId());
-		List.of(mom, stranger, admin).forEach(user -> jdbcTemplate.update("DELETE FROM users WHERE id = ?", user.getId()));
+		jdbcTemplate.update("DELETE FROM reports WHERE target_id = ?", stranger.getId());
+		List.of(mom, dad, stranger, admin).forEach(user -> jdbcTemplate.update("DELETE FROM users WHERE id = ?", user.getId()));
 	}
 
 	@Test
@@ -97,6 +101,30 @@ class ReportConcurrencyTest {
 		// 처리 기록도 한 번만 남는다.
 		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM admin_logs WHERE admin_id = ?", Integer.class,
 				admin.getId())).isEqualTo(1);
+	}
+
+	@RepeatedTest(3)
+	void suspendingThroughTwoReportsOfSameUserAtOnceHandlesBothOnce() throws Exception {
+		// 같은 회원에 대한 신고 두 건을 두 관리자가 동시에 "회원 정지"로 처리한다. 먼저 처리한 쪽이 다른 신고도 함께 완료한다.
+		Long momReport = reportService
+				.create(mom.getId(), new ReportCreateRequest(ReportTargetType.USER, stranger.getId(), "욕설"))
+				.reportId();
+		Long dadReport = reportService
+				.create(dad.getId(), new ReportCreateRequest(ReportTargetType.USER, stranger.getId(), "스팸"))
+				.reportId();
+		AdminReportHandleRequest request = new AdminReportHandleRequest(ReportAction.SUSPEND_USER);
+
+		List<Object> results = Concurrently.run(() -> adminReportService.handle(momReport, admin.getId(), request),
+				() -> adminReportService.handle(dadReport, admin.getId(), request));
+
+		assertThat(results).filteredOn(AdminReportResponse.class::isInstance).hasSize(1);
+		assertThat(results).filteredOn(result -> !(result instanceof AdminReportResponse)).singleElement()
+				.isInstanceOfSatisfying(BusinessException.class,
+						e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.REPORT_ALREADY_HANDLED));
+		assertThat(jdbcTemplate.queryForList("SELECT status FROM reports WHERE target_id = ?", String.class,
+				stranger.getId())).containsOnly("DONE");
+		assertThat(jdbcTemplate.queryForObject("SELECT status FROM users WHERE id = ?", String.class,
+				stranger.getId())).isEqualTo("SUSPENDED");
 	}
 
 	private User saveUser(String email, String name) {

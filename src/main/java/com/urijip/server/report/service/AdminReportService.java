@@ -26,6 +26,7 @@ import com.urijip.server.report.entity.Report;
 import com.urijip.server.report.entity.ReportStatus;
 import com.urijip.server.report.entity.ReportTargetType;
 import com.urijip.server.report.repository.ReportRepository;
+import com.urijip.server.report.repository.ReportTarget;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -63,10 +64,13 @@ public class AdminReportService {
 	}
 
 	// 처리를 기다리는 신고만 처리할 수 있다. 회원 정지는 회원 관리의 정지와 같아서 관리자 계정이나 탈퇴한 회원은 정지할 수 없다.
-	// 처리 버튼을 두 번 눌러도 한 번만 처리되도록 신고 행을 잠가 읽는다. 뒤의 요청은 REPORT_ALREADY_HANDLED.
+	// 처리 버튼을 두 번 눌러도 한 번만 처리되도록 신고를 잠가 읽는다. 뒤의 요청은 REPORT_ALREADY_HANDLED.
 	@Transactional
 	public AdminReportResponse handle(Long reportId, Long adminId, AdminReportHandleRequest request) {
-		Report report = reportRepository.findForUpdateById(reportId)
+		List<Report> sameTarget = lockSameTarget(reportId);
+		Report report = sameTarget.stream()
+				.filter(found -> found.getId().equals(reportId))
+				.findFirst()
 				.orElseThrow(() -> new BusinessException(ErrorCode.REPORT_NOT_FOUND));
 		if (!report.isPending()) {
 			throw new BusinessException(ErrorCode.REPORT_ALREADY_HANDLED);
@@ -79,7 +83,7 @@ public class AdminReportService {
 					throw new BusinessException(ErrorCode.REPORT_ACTION_NOT_ALLOWED);
 				}
 				photoService.deleteByAdmin(report.getTargetId());
-				completeAllForTarget(report, userService.getUser(adminId));
+				completeAll(sameTarget, userService.getUser(adminId));
 			}
 			case SUSPEND_USER -> {
 				if (report.getTargetType() != ReportTargetType.USER) {
@@ -87,7 +91,7 @@ public class AdminReportService {
 				}
 				adminUserService.changeStatus(report.getTargetId(), adminId,
 						new AdminUserStatusRequest(UserStatus.SUSPENDED));
-				completeAllForTarget(report, userService.getUser(adminId));
+				completeAll(sameTarget, userService.getUser(adminId));
 			}
 			case REJECT -> report.handle(userService.getUser(adminId), ReportStatus.REJECTED);
 		}
@@ -100,10 +104,17 @@ public class AdminReportService {
 
 	// 사진을 지우거나 회원을 정지하면 같은 대상의 다른 대기 신고도 해결되므로 함께 처리 완료로 둔다.
 	// 반려는 신고마다 사유가 달라 그 신고 하나만 반려한다.
-	private void completeAllForTarget(Report report, User admin) {
-		report.handle(admin, ReportStatus.DONE);
-		reportRepository.findByTargetTypeAndTargetIdAndStatus(report.getTargetType(), report.getTargetId(),
-				ReportStatus.PENDING).forEach(other -> other.handle(admin, ReportStatus.DONE));
+	private void completeAll(List<Report> sameTarget, User admin) {
+		sameTarget.stream().filter(Report::isPending).forEach(report -> report.handle(admin, ReportStatus.DONE));
+	}
+
+	// 사진 삭제·회원 정지는 같은 대상의 다른 신고도 바꾸므로, 처리할 신고 하나만 잠그면 두 관리자가 같은 대상의
+	// 다른 신고를 동시에 처리할 때 서로의 신고를 기다리다 교착이 난다. 그래서 같은 대상의 신고를 늘 id 순서로 함께 잠근다.
+	// 신고 엔티티를 먼저 읽어 두면 잠가 읽어도 영속성 컨텍스트의 옛 상태가 돌아오므로 대상만 읽는다.
+	private List<Report> lockSameTarget(Long reportId) {
+		ReportTarget target = reportRepository.findTargetById(reportId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.REPORT_NOT_FOUND));
+		return reportRepository.findForUpdateByTarget(target.getTargetType(), target.getTargetId());
 	}
 
 	private AdminReportResponse toResponse(Report report) {
