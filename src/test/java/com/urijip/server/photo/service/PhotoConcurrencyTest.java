@@ -14,6 +14,8 @@ import com.urijip.server.global.exception.ErrorCode;
 import com.urijip.server.member.entity.User;
 import com.urijip.server.member.repository.UserRepository;
 import com.urijip.server.photo.dto.request.AlbumCreateRequest;
+import com.urijip.server.photo.dto.request.PhotoCommentCreateRequest;
+import com.urijip.server.photo.dto.response.PhotoCommentResponse;
 import com.urijip.server.photo.entity.Album;
 import com.urijip.server.photo.entity.Photo;
 import com.urijip.server.photo.repository.AlbumRepository;
@@ -28,7 +30,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
-// 사진을 지우는 요청이 겹치는 경우(버튼 두 번, 같은 앨범의 사진을 동시에 지움).
+// 사진·댓글을 지우는 요청이 겹치는 경우(버튼 두 번, 같은 앨범의 사진을 동시에 지움, 지우는 사진에 댓글을 담).
 // 어느 쪽이 먼저든 500 없이 처리되고, 앨범의 대표 사진은 남은 사진을 가리켜야 한다.
 // 각 요청이 트랜잭션을 커밋해야 하므로 테스트에 트랜잭션을 걸지 않고, 만든 행은 직접 지운다.
 @SpringBootTest
@@ -79,6 +81,8 @@ class PhotoConcurrencyTest {
 	@AfterEach
 	void tearDown() {
 		jdbcTemplate.update("UPDATE albums SET cover_photo_id = NULL WHERE id = ?", albumId);
+		jdbcTemplate.update(
+				"DELETE FROM photo_comments WHERE photo_id IN (SELECT id FROM photos WHERE album_id = ?)", albumId);
 		jdbcTemplate.update("DELETE FROM photos WHERE album_id = ?", albumId);
 		jdbcTemplate.update("DELETE FROM albums WHERE id = ?", albumId);
 		jdbcTemplate.update("DELETE FROM family_members WHERE family_id = ?", familyId);
@@ -111,8 +115,41 @@ class PhotoConcurrencyTest {
 		assertThat(coverPhotoId()).isEqualTo(remaining);
 	}
 
+	@RepeatedTest(3)
+	void commentingOnPhotoBeingDeletedDoesNotFail() throws Exception {
+		Long photoId = savePhotos(1).getFirst();
+
+		List<Object> results = Concurrently.run(() -> deletePhoto(photoId),
+				() -> photoCommentService.create(photoId, mom.getId(), new PhotoCommentCreateRequest("예쁘다")));
+
+		assertThat(results.get(0)).isEqualTo("deleted");
+		if (!(results.get(1) instanceof PhotoCommentResponse)) {
+			assertError(results.get(1), ErrorCode.PHOTO_NOT_FOUND);
+		}
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM photo_comments WHERE photo_id = ?",
+				Integer.class, photoId)).isZero();
+	}
+
+	@RepeatedTest(3)
+	void deletingCommentTwiceAtOnceDeletesOnceAndRejectsTheOther() throws Exception {
+		Long photoId = savePhotos(1).getFirst();
+		Long commentId = photoCommentService.create(photoId, mom.getId(), new PhotoCommentCreateRequest("예쁘다"))
+				.id();
+
+		List<Object> results = Concurrently.run(() -> deleteComment(commentId), () -> deleteComment(commentId));
+
+		assertThat(results).filteredOn("deleted"::equals).hasSize(1);
+		assertThat(results).filteredOn(result -> !"deleted".equals(result)).singleElement()
+				.satisfies(result -> assertError(result, ErrorCode.COMMENT_NOT_FOUND));
+	}
+
 	private Object deletePhoto(Long photoId) {
 		photoService.delete(photoId, mom.getId());
+		return "deleted";
+	}
+
+	private Object deleteComment(Long commentId) {
+		photoCommentService.delete(commentId, mom.getId());
 		return "deleted";
 	}
 

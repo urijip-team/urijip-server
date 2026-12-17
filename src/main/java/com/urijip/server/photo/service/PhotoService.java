@@ -121,6 +121,16 @@ public class PhotoService {
 		return photo;
 	}
 
+	// 댓글을 다는 동안 사진이 지워지지 않게 사진 행을 잠가(FOR SHARE) 읽는다. 지우는 중이면 끝날 때까지 기다리고,
+	// 그새 지워졌으면 404. 요청자가 사진이 있는 가족의 멤버가 아니면 403.
+	@Transactional
+	public Photo lockAccessiblePhoto(Long photoId, Long userId) {
+		Photo photo = photoRepository.findForShareById(photoId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.PHOTO_NOT_FOUND));
+		albumService.getAccessibleAlbum(photo.getAlbum().getId(), userId);
+		return photo;
+	}
+
 	// 사진이 많을 수 있어 행마다 지우지 않고 쿼리 몇 번으로 지운다. 댓글은 사진을 참조하므로 먼저 지우고,
 	// albums와 photos가 서로를 참조하므로 대표 사진을 비운 뒤 사진, 앨범 순으로 지운다. S3 파일은 커밋 뒤에 지운다.
 	@EventListener

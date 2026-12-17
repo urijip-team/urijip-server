@@ -40,6 +40,10 @@ public interface PhotoRepository extends JpaRepository<Photo, Long> {
 	@Query("select p from Photo p where p.id = :id")
 	Optional<Photo> findForUpdateById(@Param("id") Long id);
 
+	// 댓글을 다는 동안 사진이 지워지지 않게 잠가(FOR SHARE) 읽는다. 앨범은 함께 잠그지 않는다.
+	@Lock(LockModeType.PESSIMISTIC_READ)
+	@Query("select p from Photo p where p.id = :id")
+	Optional<Photo> findForShareById(@Param("id") Long id);
 
 	// 여러 앨범의 사진 수를 쿼리 한 번으로 센다. 사진이 없는 앨범은 결과에 없다.
 	@Query("""
