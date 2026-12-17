@@ -16,8 +16,6 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
 
 	List<Place> findByFamilyIdOrderByIdAsc(Long familyId);
 
-	long countByFamilyId(Long familyId);
-
 	@Modifying
 	@Query("delete from Place p where p.family.id = :familyId")
 	int deleteByFamilyId(@Param("familyId") Long familyId);
