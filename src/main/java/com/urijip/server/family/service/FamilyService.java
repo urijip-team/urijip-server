@@ -59,8 +59,11 @@ public class FamilyService implements FamilyMembershipChecker {
 	@Transactional
 	public FamilyResponse join(Long userId, FamilyJoinRequest request) {
 		validateHasNoFamily(userId);
-		Family family = familyRepository.findByInviteCode(normalize(request.inviteCode()))
-				.filter(found -> found.getStatus() == FamilyStatus.ACTIVE)
+		Family found = familyRepository.findByInviteCode(normalize(request.inviteCode()))
+				.filter(candidate -> candidate.getStatus() == FamilyStatus.ACTIVE)
+				.orElseThrow(() -> new BusinessException(ErrorCode.INVITE_CODE_NOT_FOUND));
+		// 혼자 남은 방장이 나가며 가족을 지우는 중이면 그 결과를 기다린다. 그새 지워졌으면 없는 초대 코드와 같다.
+		Family family = familyRepository.findForUpdateById(found.getId())
 				.orElseThrow(() -> new BusinessException(ErrorCode.INVITE_CODE_NOT_FOUND));
 		User user = userService.getUser(userId);
 
@@ -194,6 +197,14 @@ public class FamilyService implements FamilyMembershipChecker {
 		validateActive(familyId);
 	}
 
+	// 가족 행을 트랜잭션이 끝날 때까지 잠근다. 가족 단위로 겹치면 안 되는 작업(가입·나가기, 장소 수 제한)이 쓴다.
+	// 잠근 뒤 개수를 셀 때는 잠금 읽기를 쓴다. 가족이 없으면 FAMILY_NOT_FOUND.
+	@Transactional
+	public void lockFamily(Long familyId) {
+		familyRepository.findForUpdateById(familyId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.FAMILY_NOT_FOUND));
+	}
+
 	// 관리자가 정지한 가족이면 FAMILY_SUSPENDED.
 	@Transactional(readOnly = true)
 	public void validateActive(Long familyId) {
@@ -235,11 +246,14 @@ public class FamilyService implements FamilyMembershipChecker {
 		return familyMemberRepository.existsByUserId(userId);
 	}
 
+	// 마지막 멤버가 나가면 가족도 지운다. 그 순간 누가 들어오면 가족을 지우다 FK 오류가 나므로,
+	// 가족 행을 잠가 가입과 한 번에 하나씩 처리하고 멤버 수는 잠금 읽기로 센다.
 	private void leave(Long familyId, Long userId) {
 		validateMember(familyId, userId);
+		lockFamily(familyId);
 		FamilyMember member = getMember(familyId, userId);
 		boolean owner = member.getRole() == FamilyRole.OWNER;
-		if (owner && familyMemberRepository.countByFamilyId(familyId) > 1) {
+		if (owner && familyMemberRepository.countByFamilyIdForShare(familyId) > 1) {
 			throw new BusinessException(ErrorCode.OWNER_CANNOT_LEAVE);
 		}
 
