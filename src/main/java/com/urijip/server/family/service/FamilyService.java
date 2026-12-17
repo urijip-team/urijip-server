@@ -90,8 +90,9 @@ public class FamilyService implements FamilyMembershipChecker {
 		if (userId.equals(request.userId())) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
-		FamilyMember newOwner = getMember(familyId, request.userId());
-		FamilyMember oldOwner = getMember(familyId, userId);
+		FamilyMember oldOwner = lockOwner(familyId, userId);
+		FamilyMember newOwner = lockMember(familyId, request.userId())
+				.orElseThrow(() -> new BusinessException(ErrorCode.FAMILY_MEMBER_NOT_FOUND));
 
 		oldOwner.changeRole(FamilyRole.MEMBER);
 		newOwner.changeRole(FamilyRole.OWNER);
@@ -107,7 +108,10 @@ public class FamilyService implements FamilyMembershipChecker {
 			return;
 		}
 		validateOwner(familyId, userId);
-		familyMemberRepository.delete(getMember(familyId, targetUserId));
+		lockOwner(familyId, userId);
+		FamilyMember target = lockMember(familyId, targetUserId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.FAMILY_MEMBER_NOT_FOUND));
+		familyMemberRepository.delete(target);
 		eventPublisher.publishEvent(new FamilyMemberLeftEvent(familyId, targetUserId));
 	}
 
@@ -123,8 +127,8 @@ public class FamilyService implements FamilyMembershipChecker {
 
 	@Transactional
 	public void leaveFamily(Long userId) {
-		familyMemberRepository.findFirstByUserId(userId)
-				.ifPresent(member -> leave(member.getFamily().getId(), userId));
+		familyMemberRepository.findFamilyIdByUserId(userId)
+				.ifPresent(familyId -> leave(familyId, userId));
 	}
 
 	@Transactional(readOnly = true)
@@ -251,7 +255,8 @@ public class FamilyService implements FamilyMembershipChecker {
 	private void leave(Long familyId, Long userId) {
 		validateMember(familyId, userId);
 		lockFamily(familyId);
-		FamilyMember member = getMember(familyId, userId);
+		FamilyMember member = lockMember(familyId, userId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.FAMILY_NOT_MEMBER));
 		boolean owner = member.getRole() == FamilyRole.OWNER;
 		if (owner && familyMemberRepository.countByFamilyIdForShare(familyId) > 1) {
 			throw new BusinessException(ErrorCode.OWNER_CANNOT_LEAVE);
@@ -263,6 +268,19 @@ public class FamilyService implements FamilyMembershipChecker {
 			eventPublisher.publishEvent(new FamilyDeletedEvent(familyId));
 			familyRepository.delete(member.getFamily());
 		}
+	}
+
+	// 멤버를 내보내거나 역할을 바꾸는 작업은 가족 행을 잠가 한 번에 하나씩 처리한다(버튼 두 번, 그 멤버가 동시에 나감).
+	// 앞의 검사는 잠그기 전 값이라, 잠근 뒤 멤버 행을 잠금 읽기로 다시 읽어 그 사이 바뀐 내용을 본다.
+	private FamilyMember lockOwner(Long familyId, Long userId) {
+		lockFamily(familyId);
+		return lockMember(familyId, userId)
+				.filter(member -> member.getRole() == FamilyRole.OWNER)
+				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FAMILY_OWNER));
+	}
+
+	private Optional<FamilyMember> lockMember(Long familyId, Long userId) {
+		return familyMemberRepository.findForUpdateByFamilyIdAndUserId(familyId, userId);
 	}
 
 	private FamilyMember getMember(Long familyId, Long userId) {
