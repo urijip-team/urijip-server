@@ -34,10 +34,12 @@ public class PlaceService {
 	private final UserService userService;
 
 	// 멤버가 아니면 FAMILY_NOT_MEMBER, 이미 10개면 PLACE_LIMIT_EXCEEDED.
+	// 두 멤버가 동시에 추가해도 10개를 넘지 않도록 가족 행을 잠그고 잠금 읽기로 센다.
 	@Transactional
 	public PlaceResponse create(Long familyId, Long userId, PlaceCreateRequest request) {
 		familyService.validateActiveMember(familyId, userId);
-		if (placeRepository.countByFamilyId(familyId) >= Place.MAX_PLACES_PER_FAMILY) {
+		familyService.lockFamily(familyId);
+		if (placeRepository.countByFamilyIdForShare(familyId) >= Place.MAX_PLACES_PER_FAMILY) {
 			throw new BusinessException(ErrorCode.PLACE_LIMIT_EXCEEDED);
 		}
 
