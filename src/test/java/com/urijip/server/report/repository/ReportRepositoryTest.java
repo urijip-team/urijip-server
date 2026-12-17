@@ -125,7 +125,7 @@ class ReportRepositoryTest {
 	}
 
 	@Test
-	void findByTargetAndStatusReturnsReportsOfAllReporters() {
+	void findForUpdateByTargetReturnsAllReportsOfThatTargetInIdOrder() {
 		User dad = userRepository.saveAndFlush(User.builder()
 				.email("dad@example.com")
 				.password("encoded-password")
@@ -133,13 +133,26 @@ class ReportRepositoryTest {
 				.build());
 		Report fromMom = reportRepository.save(new Report(mom, ReportTargetType.PHOTO, 42L, "부적절"));
 		Report fromDad = reportRepository.save(new Report(dad, ReportTargetType.PHOTO, 42L, "불쾌함"));
+		fromMom.handle(dad, ReportStatus.REJECTED);
 		reportRepository.save(new Report(mom, ReportTargetType.USER, 42L, "욕설"));
 		reportRepository.saveAndFlush(new Report(mom, ReportTargetType.PHOTO, 43L, "다른 사진"));
 
-		assertThat(reportRepository.findByTargetTypeAndTargetIdAndStatus(ReportTargetType.PHOTO, 42L,
-				ReportStatus.PENDING))
+		// 처리된 신고도 함께 잠근다.
+		assertThat(reportRepository.findForUpdateByTarget(ReportTargetType.PHOTO, 42L))
 				.extracting(Report::getId)
-				.containsExactlyInAnyOrder(fromMom.getId(), fromDad.getId());
+				.containsExactly(fromMom.getId(), fromDad.getId());
+	}
+
+	@Test
+	void findTargetByIdReturnsTargetTypeAndId() {
+		Report saved = reportRepository.saveAndFlush(new Report(mom, ReportTargetType.PHOTO, 42L, "부적절"));
+
+		assertThat(reportRepository.findTargetById(saved.getId())).get()
+				.satisfies(target -> {
+					assertThat(target.getTargetType()).isEqualTo(ReportTargetType.PHOTO);
+					assertThat(target.getTargetId()).isEqualTo(42L);
+				});
+		assertThat(reportRepository.findTargetById(999_999L)).isEmpty();
 	}
 
 	@Test

@@ -19,16 +19,18 @@ import org.springframework.data.repository.query.Param;
 
 public interface ReportRepository extends JpaRepository<Report, Long> {
 
-	// 처리할 행을 잠가(FOR UPDATE) 읽는다. 같은 요청이 동시에 오면 뒤의 요청은 앞의 요청이 끝난 뒤의 값을 본다.
+	@Query("select r.targetType as targetType, r.targetId as targetId from Report r where r.id = :id")
+	Optional<ReportTarget> findTargetById(@Param("id") Long id);
+
+	// 같은 대상의 신고를 모두 id 순서로 잠가(FOR UPDATE) 읽는다. idx_reports_target을 타므로 그 대상의 신고만 잠긴다.
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	@Query("select e from Report e where e.id = :id")
-	Optional<Report> findForUpdateById(@Param("id") Long id);
+	@Query("select r from Report r where r.targetType = :targetType and r.targetId = :targetId order by r.id")
+	List<Report> findForUpdateByTarget(@Param("targetType") ReportTargetType targetType,
+			@Param("targetId") Long targetId);
 
 	boolean existsByReporterIdAndTargetTypeAndTargetIdAndStatus(Long reporterId, ReportTargetType targetType,
 			Long targetId, ReportStatus status);
 
-	List<Report> findByTargetTypeAndTargetIdAndStatus(ReportTargetType targetType, Long targetId,
-			ReportStatus status);
 
 	long countByStatus(ReportStatus status);
 
