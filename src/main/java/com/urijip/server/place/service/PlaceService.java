@@ -85,7 +85,7 @@ public class PlaceService {
 
 	// 장소가 없으면 PLACE_NOT_FOUND, 그 가족의 멤버가 아니면 FAMILY_NOT_MEMBER.
 	private Place getAccessiblePlace(Long placeId, Long userId) {
-		Place place = placeRepository.findById(placeId)
+		Place place = placeRepository.findForUpdateById(placeId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.PLACE_NOT_FOUND));
 		familyService.validateActiveMember(place.getFamily().getId(), userId);
 		return place;

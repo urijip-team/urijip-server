@@ -24,11 +24,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-// 장소가 9개인 가족에 두 멤버가 동시에 장소를 추가하는 경우. 각 요청이 트랜잭션을 커밋해야 하므로
+// 장소를 동시에 추가하거나 지우는 경우. 각 요청이 트랜잭션을 커밋해야 하므로
 // 테스트에 트랜잭션을 걸지 않고, 만든 행은 직접 지운다.
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
-class PlaceLimitConcurrencyTest {
+class PlaceConcurrencyTest {
 
 	@Autowired
 	private PlaceService placeService;
@@ -58,6 +58,7 @@ class PlaceLimitConcurrencyTest {
 
 	@AfterEach
 	void tearDown() {
+		jdbcTemplate.update("DELETE FROM place_presences WHERE place_id IN (SELECT id FROM places WHERE family_id = ?)", familyId);
 		jdbcTemplate.update("DELETE FROM places WHERE family_id = ?", familyId);
 		jdbcTemplate.update("DELETE FROM family_members WHERE family_id = ?", familyId);
 		jdbcTemplate.update("DELETE FROM families WHERE id = ?", familyId);
@@ -75,6 +76,23 @@ class PlaceLimitConcurrencyTest {
 						e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PLACE_LIMIT_EXCEEDED));
 		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM places WHERE family_id = ?", Integer.class,
 				familyId)).isEqualTo(Place.MAX_PLACES_PER_FAMILY);
+	}
+
+	@Test
+	void deletingPlaceTwiceAtOnceDeletesOnceAndRejectsTheOther() throws Exception {
+		Long placeId = placeService.create(familyId, mom.getId(), place("학교")).id();
+
+		List<Object> results = Concurrently.run(() -> deletePlace(placeId), () -> deletePlace(placeId));
+
+		assertThat(results).filteredOn("deleted"::equals).hasSize(1);
+		assertThat(results).filteredOn(result -> !"deleted".equals(result)).singleElement()
+				.isInstanceOfSatisfying(BusinessException.class,
+						e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PLACE_NOT_FOUND));
+	}
+
+	private Object deletePlace(Long placeId) {
+		placeService.delete(placeId, mom.getId());
+		return "deleted";
 	}
 
 	private PlaceCreateRequest place(String name) {
