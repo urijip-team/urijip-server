@@ -63,9 +63,10 @@ public class AdminReportService {
 	}
 
 	// 처리를 기다리는 신고만 처리할 수 있다. 회원 정지는 회원 관리의 정지와 같아서 관리자 계정이나 탈퇴한 회원은 정지할 수 없다.
+	// 처리 버튼을 두 번 눌러도 한 번만 처리되도록 신고 행을 잠가 읽는다. 뒤의 요청은 REPORT_ALREADY_HANDLED.
 	@Transactional
 	public AdminReportResponse handle(Long reportId, Long adminId, AdminReportHandleRequest request) {
-		Report report = reportRepository.findById(reportId)
+		Report report = reportRepository.findForUpdateById(reportId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.REPORT_NOT_FOUND));
 		if (!report.isPending()) {
 			throw new BusinessException(ErrorCode.REPORT_ALREADY_HANDLED);

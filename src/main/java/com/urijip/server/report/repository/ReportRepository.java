@@ -2,19 +2,27 @@ package com.urijip.server.report.repository;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 import com.urijip.server.report.entity.Report;
 import com.urijip.server.report.entity.ReportStatus;
 import com.urijip.server.report.entity.ReportTargetType;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ReportRepository extends JpaRepository<Report, Long> {
+
+	// 처리할 행을 잠가(FOR UPDATE) 읽는다. 같은 요청이 동시에 오면 뒤의 요청은 앞의 요청이 끝난 뒤의 값을 본다.
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select e from Report e where e.id = :id")
+	Optional<Report> findForUpdateById(@Param("id") Long id);
 
 	boolean existsByReporterIdAndTargetTypeAndTargetIdAndStatus(Long reporterId, ReportTargetType targetType,
 			Long targetId, ReportStatus status);
