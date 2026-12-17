@@ -6,8 +6,10 @@ import java.util.Optional;
 
 import com.urijip.server.family.entity.FamilyMember;
 import com.urijip.server.family.entity.FamilyRole;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -38,6 +40,16 @@ public interface FamilyMemberRepository extends JpaRepository<FamilyMember, Long
 
 	@EntityGraph(attributePaths = "family")
 	Optional<FamilyMember> findFirstByUserId(Long userId);
+
+	// 엔티티를 영속성 컨텍스트에 올리지 않고 가족 id만 읽는다. 뒤에서 멤버 행을 잠가 읽을 때 미리 읽어 둔 옛 값이 섞이지 않게 한다.
+	@Query("select m.family.id from FamilyMember m where m.user.id = :userId")
+	Optional<Long> findFamilyIdByUserId(@Param("userId") Long userId);
+
+	// 가족 행을 잠근 뒤 멤버 행을 잠가(FOR UPDATE) 읽는다. 일반 조회와 달리 다른 요청이 커밋한 최신 값을 본다.
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select m from FamilyMember m where m.family.id = :familyId and m.user.id = :userId")
+	Optional<FamilyMember> findForUpdateByFamilyIdAndUserId(@Param("familyId") Long familyId,
+			@Param("userId") Long userId);
 
 	@EntityGraph(attributePaths = "user")
 	List<FamilyMember> findByFamilyIdOrderByJoinedAtAscIdAsc(Long familyId);
