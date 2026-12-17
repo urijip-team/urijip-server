@@ -14,6 +14,7 @@ import com.urijip.server.report.entity.Report;
 import com.urijip.server.report.entity.ReportStatus;
 import com.urijip.server.report.repository.ReportRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,9 +39,14 @@ public class ReportService {
 			throw new BusinessException(ErrorCode.ALREADY_REPORTED);
 		}
 
-		Report report = reportRepository.save(
-				new Report(reporter, request.targetType(), request.targetId(), request.reason()));
-		return ReportResponse.from(report);
+		// 신고 버튼을 두 번 눌러 동시에 오면 둘 다 위 검사를 통과하므로, 유니크 인덱스(V3)에 걸린 쪽도 같은 에러로 응답한다.
+		try {
+			Report report = reportRepository.saveAndFlush(
+					new Report(reporter, request.targetType(), request.targetId(), request.reason()));
+			return ReportResponse.from(report);
+		} catch (DataIntegrityViolationException e) {
+			throw new BusinessException(ErrorCode.ALREADY_REPORTED);
+		}
 	}
 
 	// 사진은 가족 멤버만 볼 수 있으므로, 볼 수 있는 사진만 신고할 수 있다.
