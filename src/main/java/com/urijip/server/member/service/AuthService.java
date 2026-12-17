@@ -99,7 +99,10 @@ public class AuthService {
 		User user = saved.getUser();
 		validateStatus(user, ErrorCode.INVALID_TOKEN);
 
-		refreshTokenRepository.delete(saved);
+		// 한 번 쓴 토큰은 버린다. 같은 토큰으로 동시에 오면 행 잠금 때문에 뒤의 요청은 지울 행이 없어 거절된다.
+		if (refreshTokenRepository.deleteByToken(request.refreshToken()) == 0) {
+			throw new BusinessException(ErrorCode.INVALID_TOKEN);
+		}
 		String accessToken = jwtProvider.createAccessToken(user.getId(), user.getRole().name());
 		String refreshToken = issueRefreshToken(user);
 
