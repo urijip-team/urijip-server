@@ -14,6 +14,7 @@ import com.urijip.server.member.dto.response.ReissueResponse;
 import com.urijip.server.member.dto.response.SignupResponse;
 import com.urijip.server.support.Concurrently;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -54,7 +55,8 @@ class MemberConcurrencyTest {
 				.isEqualTo(1);
 	}
 
-	@Test
+	// 교착은 가끔만 나므로 여러 번 돌린다.
+	@RepeatedTest(10)
 	void reissuingWithSameTokenTwiceAtOnceIssuesOnlyOnce() throws Exception {
 		authService.signup(new SignupRequest(EMAIL, "password123", "김엄마"));
 		String refreshToken = authService.login(new LoginRequest(EMAIL, "password123")).refreshToken();

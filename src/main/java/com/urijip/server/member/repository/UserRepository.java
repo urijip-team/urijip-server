@@ -7,13 +7,20 @@ import java.util.Optional;
 import com.urijip.server.member.entity.Role;
 import com.urijip.server.member.entity.User;
 import com.urijip.server.member.entity.UserStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface UserRepository extends JpaRepository<User, Long> {
+
+	// 회원 행을 잠가(FOR UPDATE) 그 회원의 작업을 한 번에 하나씩 처리한다(예: 같은 Refresh 토큰으로 동시에 재발급).
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select e from User e where e.id = :id")
+	Optional<User> findForUpdateById(@Param("id") Long id);
 
 	boolean existsByEmail(String email);
 
