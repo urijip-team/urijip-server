@@ -84,6 +84,24 @@ class FamilyMemberRepositoryTest {
 	}
 
 	@Test
+	void findFamilyIdByUserIdReturnsFamilyOfMember() {
+		familyMemberRepository.saveAndFlush(member(mom, FamilyRole.OWNER));
+		User dad = saveUser("dad@example.com", "김아빠");
+
+		assertThat(familyMemberRepository.findFamilyIdByUserId(mom.getId())).contains(family.getId());
+		assertThat(familyMemberRepository.findFamilyIdByUserId(dad.getId())).isEmpty();
+	}
+
+	@Test
+	void findForUpdateByFamilyIdAndUserIdFindsMemberOfThatFamilyOnly() {
+		FamilyMember saved = familyMemberRepository.saveAndFlush(member(mom, FamilyRole.OWNER));
+
+		assertThat(familyMemberRepository.findForUpdateByFamilyIdAndUserId(family.getId(), mom.getId())).get()
+				.extracting(FamilyMember::getId).isEqualTo(saved.getId());
+		assertThat(familyMemberRepository.findForUpdateByFamilyIdAndUserId(999_999L, mom.getId())).isEmpty();
+	}
+
+	@Test
 	void countByFamilyIdForShareCountsMembersOfThatFamily() {
 		User dad = saveUser("dad@example.com", "김아빠");
 		familyMemberRepository.saveAndFlush(member(mom, FamilyRole.OWNER));
