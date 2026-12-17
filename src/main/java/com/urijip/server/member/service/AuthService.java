@@ -93,16 +93,17 @@ public class AuthService {
 
 	@Transactional
 	public ReissueResponse reissue(ReissueRequest request) {
-		jwtProvider.parseRefreshToken(request.refreshToken());
-		RefreshToken saved = refreshTokenRepository.findByToken(request.refreshToken())
+		Long userId = jwtProvider.parseRefreshToken(request.refreshToken());
+		// 같은 회원의 재발급은 회원 행을 잠가 한 번에 하나씩 처리한다. 토큰을 지우고 새 토큰을 넣는 사이 다른 요청이
+		// 같은 토큰을 지우려 기다리면 InnoDB가 교착으로 보고 한쪽을 실패(500)시키기 때문이다.
+		User user = userRepository.findForUpdateById(userId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.INVALID_TOKEN));
-		User user = saved.getUser();
-		validateStatus(user, ErrorCode.INVALID_TOKEN);
 
-		// 한 번 쓴 토큰은 버린다. 같은 토큰으로 동시에 오면 행 잠금 때문에 뒤의 요청은 지울 행이 없어 거절된다.
+		// 한 번 쓴 토큰은 버린다. 같은 토큰으로 동시에 오면 뒤의 요청은 지울 행이 없어 거절된다.
 		if (refreshTokenRepository.deleteByToken(request.refreshToken()) == 0) {
 			throw new BusinessException(ErrorCode.INVALID_TOKEN);
 		}
+		validateStatus(user, ErrorCode.INVALID_TOKEN);
 		String accessToken = jwtProvider.createAccessToken(user.getId(), user.getRole().name());
 		String refreshToken = issueRefreshToken(user);
 
