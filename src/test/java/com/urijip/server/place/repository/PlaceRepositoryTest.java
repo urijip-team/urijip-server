@@ -70,6 +70,7 @@ class PlaceRepositoryTest {
 		assertThat(placeRepository.findByFamilyIdOrderByIdAsc(kims.getId())).extracting(Place::getId)
 				.containsExactly(home.getId(), school.getId());
 		assertThat(placeRepository.countByFamilyId(kims.getId())).isEqualTo(2);
+		assertThat(placeRepository.countByFamilyIdForShare(kims.getId())).isEqualTo(2);
 	}
 
 	private Place place(Family family, String name) {

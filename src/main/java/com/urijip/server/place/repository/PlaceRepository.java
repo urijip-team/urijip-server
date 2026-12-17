@@ -10,6 +10,10 @@ import org.springframework.data.repository.query.Param;
 
 public interface PlaceRepository extends JpaRepository<Place, Long> {
 
+	// 가족 행을 잠근 뒤 최신 장소 수를 센다. 일반 조회는 트랜잭션에서 처음 읽은 때의 스냅샷을 볼 수 있어 잠금 읽기(FOR SHARE)로 센다.
+	@Query(value = "select count(*) from places where family_id = :familyId for share", nativeQuery = true)
+	long countByFamilyIdForShare(@Param("familyId") Long familyId);
+
 	List<Place> findByFamilyIdOrderByIdAsc(Long familyId);
 
 	long countByFamilyId(Long familyId);
