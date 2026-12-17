@@ -34,7 +34,7 @@ public class PhotoCommentService {
 
 	@Transactional
 	public PhotoCommentResponse create(Long photoId, Long userId, PhotoCommentCreateRequest request) {
-		Photo photo = photoService.getAccessiblePhoto(photoId, userId);
+		Photo photo = photoService.lockAccessiblePhoto(photoId, userId);
 
 		PhotoComment comment = photoCommentRepository.save(
 				new PhotoComment(photo, userService.getUser(userId), request.content()));
@@ -45,7 +45,7 @@ public class PhotoCommentService {
 	// 쓴 사람만 지울 수 있다. 가족을 나간 뒤에는 그 가족의 댓글을 지울 수 없다.
 	@Transactional
 	public void delete(Long commentId, Long userId) {
-		PhotoComment comment = photoCommentRepository.findWithPhotoById(commentId)
+		PhotoComment comment = photoCommentRepository.findForUpdateById(commentId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
 		albumService.getAccessibleAlbum(comment.getPhoto().getAlbum().getId(), userId);
 		if (!comment.getUser().getId().equals(userId)) {

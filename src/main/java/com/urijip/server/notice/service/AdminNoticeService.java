@@ -83,7 +83,7 @@ public class AdminNoticeService {
 	}
 
 	private Notice getNotice(Long noticeId) {
-		return noticeRepository.findById(noticeId)
+		return noticeRepository.findForUpdateById(noticeId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.NOTICE_NOT_FOUND));
 	}
 

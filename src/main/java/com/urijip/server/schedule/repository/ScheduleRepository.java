@@ -2,14 +2,22 @@ package com.urijip.server.schedule.repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import com.urijip.server.schedule.entity.Schedule;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
+
+	// 수정·삭제할 행을 잠가(FOR UPDATE) 읽는다. 같은 요청이 동시에 오면 뒤의 요청은 앞의 요청이 끝난 뒤의 값을 본다.
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select e from Schedule e where e.id = :id")
+	Optional<Schedule> findForUpdateById(@Param("id") Long id);
 
 	// [from, to) 구간과 하루라도 겹치는 일정. 여러 달에 걸친 일정도 포함된다.
 	@EntityGraph(attributePaths = "participantIds")
