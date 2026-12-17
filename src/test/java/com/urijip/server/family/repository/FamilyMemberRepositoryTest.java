@@ -84,6 +84,16 @@ class FamilyMemberRepositoryTest {
 	}
 
 	@Test
+	void countByFamilyIdForShareCountsMembersOfThatFamily() {
+		User dad = saveUser("dad@example.com", "김아빠");
+		familyMemberRepository.saveAndFlush(member(mom, FamilyRole.OWNER));
+		familyMemberRepository.saveAndFlush(member(dad, FamilyRole.MEMBER));
+
+		assertThat(familyMemberRepository.countByFamilyIdForShare(family.getId())).isEqualTo(2);
+		assertThat(familyMemberRepository.countByFamilyIdForShare(999_999L)).isZero();
+	}
+
+	@Test
 	void sameUserTwiceInSameFamilyIsRejectedByUniqueConstraint() {
 		familyMemberRepository.saveAndFlush(member(mom, FamilyRole.OWNER));
 
